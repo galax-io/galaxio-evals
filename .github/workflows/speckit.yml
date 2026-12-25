@@ -1,0 +1,20 @@
+name: speckit
+
+# Every pull request: the Spec Kit kit is the template's, byte for byte (scripts/check-speckit.sh).
+# Implementation lives in galax-io/.github (reusable-speckit.yml).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: speckit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  speckit:
+    uses: galax-io/.github/.github/workflows/reusable-speckit.yml@74a28a07c8522de52c6615436c2b9687331b78cc # v0.4.0
+    with:
+      runner: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}

@@ -1,0 +1,34 @@
+# Changes here will be overwritten by `copier update` — NEVER EDIT MANUALLY.
+# This file records the answers used to scaffold the project so the template
+# can be re-applied later.  Keep it committed.
+_commit: v0.29.0
+_src_path: gh:galax-io/spec-kit-galaxio-bootstrap
+architecture: TODO Architecture — source-of-truth layer, facade/adapters, runtime-sensitive
+    areas to review carefully
+build_test_cmd: pnpm typecheck && pnpm test
+commands: '# hooks       scripts/install-hooks.sh once per clone (brew install lefthook
+    shfmt); every commit runs lefthook.yml, CI runs the same
+
+    # release-check npm ci && npm test
+
+    # build/test  pnpm typecheck && pnpm test
+
+    # integration npm run test:integration'
+dep_manifest: package.json
+do_git: false
+org_repo: galax-io/galaxio-evals
+project_name: galaxio-evals
+project_tagline: Public behavioral evals, benchmarks, and badge reports for Galaxio
+    open-source tools
+publish_mechanism: GitHub Releases (tag-based)
+release_notes_tool: git-cliff
+role: 'TODO Role — e.g. Principal Engineer: <langs/frameworks>, <domain>'
+stack: node
+stack_detail: TODO Stack detail — languages, build tool, runtime/target, key libraries,
+    test frameworks
+structure: 'TODO Structure — a light search index: only the few entry points an agent
+    needs to locate code fast (e.g. `api/ -> HTTP handlers`, `core/ -> domain logic`).
+    Keep it short; an exhaustive tree is noise.'
+test_model: TODO Test Model — authoritative test doc, test-first policy, layers that
+    apply, coverage floor
+

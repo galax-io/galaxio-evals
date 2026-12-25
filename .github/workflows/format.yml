@@ -1,0 +1,36 @@
+name: format
+
+# The jobs of lefthook.yml, the pre-commit hook, on every file: a commit made without the hook is caught here.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: formatters and linters
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'
+
+      - name: Install lefthook and shfmt (pinned)
+        run: |
+          go install github.com/evilmartians/lefthook/v2@v2.2.4
+          go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
+          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
+
+      - name: Run the jobs of the hook on every file
+        run: |
+          lefthook run pre-commit --all-files --no-auto-install
+          git diff --exit-code HEAD

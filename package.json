@@ -1,0 +1,11 @@
+{
+  "name": "galaxio-evals",
+  "version": "0.1.0",
+  "description": "Public behavioral evals, benchmarks, and badge reports for Galaxio open-source tools",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "format": "prettier -w ."
+  },
+  "license": "UNLICENSED"
+}

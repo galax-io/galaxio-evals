@@ -1,0 +1,29 @@
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Claude Code local (keep settings.json + hooks tracked; ignore local/secret state)
+.claude/settings.local.json
+.claude/worktrees/
+
+# spec-kit scratch
+scratchpad-*.sh
+scratchpad-*.log
+
+# Spec Kit scripts run by Python
+__pycache__/
+
+# Spec Kit CLI state: it differs on every machine, and the kit (scripts/check-speckit.sh) leaves it out
+.specify/extensions/.registry
+.specify/extensions/.cache/
+.specify/extensions/.backup/
+.specify/presets/.registry
+.specify/integrations/*.manifest.json
+.specify/workflows/workflow-registry.json
+
+# build output
+node_modules/
+dist/
+*.log

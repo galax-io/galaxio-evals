@@ -1,0 +1,22 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: galaxio-evals
+  description: Public behavioral evals, benchmarks, Docker/Promptfoo runner, and badge reports for Galaxio open-source tools
+  annotations:
+    github.com/project-slug: galax-io/galaxio-evals
+    galaxio.io/uses.ai-plugins: "eval-target: evaluates published plugins read-only by ref/SHA"
+    galaxio.io/uses.templates-gatling: "warmup: renders gatling templates via galaxio template init during Docker build"
+    galaxio.io/uses.galaxio-cli: "warmup: scaffolds templates inside the eval Docker image"
+    galaxio.io/uses.docker-images: "base-image: builds on galaxioteam/base-jdk and Gatling builder caches"
+    galaxio.io/uses.spec-kit-galaxio-bootstrap: "process: created from the template, takes process updates via copier update"
+spec:
+  type: tool
+  lifecycle: experimental
+  owner: galaxio
+  dependsOn:
+    - component:default/ai-plugins
+    - component:default/templates-gatling
+    - component:default/galaxio-cli
+    - component:default/docker-images
+    - component:default/spec-kit-galaxio-bootstrap
