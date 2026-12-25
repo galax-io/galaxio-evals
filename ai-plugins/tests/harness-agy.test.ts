@@ -106,9 +106,20 @@ describe('harness-agy', () => {
       }),
     );
     assert.match(authErr.infraError ?? '', /not authenticated/i);
+
+    const badKeyErr = parseAgyStream(
+      JSON.stringify({
+        event: 'result',
+        result: {
+          status: 'ERROR',
+          error: 'API key not valid. Please pass a valid API key. (API_KEY_INVALID)',
+        },
+      }),
+    );
+    assert.match(badKeyErr.infraError ?? '', /API_KEY_INVALID|API key not valid/i);
   });
 
-  it('builds agy CLI argv with headless flags, model, and JSON output mode', () => {
+  it('builds agy CLI argv with headless flags, model, optional gemini settings, and JSON output mode', () => {
     const cmd = buildAgyCommand({
       prompt: 'Add Kafka simulation',
       model: 'gemini-4-neon',
@@ -118,7 +129,17 @@ describe('harness-agy', () => {
     assert.ok(cmd.includes('--mode'));
     assert.ok(cmd.includes('accept-edits'));
     assert.ok(cmd.includes('--dangerously-skip-permissions'));
+    assert.equal(cmd.includes('--settings'), false);
     assert.ok(cmd.includes('--model'));
     assert.ok(cmd.includes('gemini-4-neon'));
+
+    const geminiCmd = buildAgyCommand({
+      prompt: 'Add Kafka simulation',
+      model: 'gemini-4-neon-high',
+      useGeminiApiKey: true,
+    });
+    const settingsIdx = geminiCmd.indexOf('--settings');
+    assert.ok(settingsIdx > 0);
+    assert.equal(geminiCmd[settingsIdx + 1], '{"modelProvider":"gemini"}');
   });
 });

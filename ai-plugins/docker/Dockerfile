@@ -85,7 +85,8 @@ COPY --from=gradle-builder --chown=65532:65532 /home/nonroot/.gradle/ /home/nonr
 
 COPY mock-server.mjs /opt/mock-server.mjs
 COPY --chmod=0755 --chown=65532:65532 warmup.sh /tmp/warmup.sh
-RUN mkdir -p /workspace && chown 65532:65532 /workspace
+RUN mkdir -p /workspace /home/nonroot/.gemini/antigravity-cli /home/nonroot/.agents \
+    && chown -R 65532:65532 /workspace /home/nonroot/.gemini /home/nonroot/.agents
 
 ENV HOME=/home/nonroot \
     LANG=C.UTF-8 \

@@ -1,6 +1,4 @@
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { HarnessName } from './types.js';
@@ -31,7 +29,6 @@ export interface DockerRunArgsInput {
   readonly envKeys: readonly string[];
   readonly timeoutSeconds: number;
   readonly tokenFileMount?: string;
-  readonly agySettingsFileMount?: string;
   readonly platform?: string;
 }
 
@@ -102,10 +99,6 @@ export function buildDockerRunArgs(input: DockerRunArgsInput): string[] {
     args.push('-v', `${input.tokenFileMount}:/home/nonroot/.gemini/antigravity-cli/antigravity-oauth-token:ro`);
   }
 
-  if (input.agySettingsFileMount !== undefined) {
-    args.push('-v', `${input.agySettingsFileMount}:/home/nonroot/.gemini/antigravity-cli/settings.json:ro`);
-  }
-
   for (const key of input.envKeys) {
     args.push('-e', key);
   }
@@ -160,16 +153,6 @@ export async function runInDocker(
       ? request.env.AGY_OAUTH_TOKEN_FILE
       : undefined;
 
-  let agySettingsTempDir: string | undefined;
-  let agySettingsFileMount: string | undefined;
-  if (request.harness === 'agy' && tokenFileMount === undefined && envKeysForContainer.includes('GEMINI_API_KEY')) {
-    agySettingsTempDir = mkdtempSync(join(tmpdir(), 'galaxio-agy-settings-'));
-    chmodSync(agySettingsTempDir, 0o755);
-    agySettingsFileMount = join(agySettingsTempDir, 'settings.json');
-    writeFileSync(agySettingsFileMount, '{"modelProvider":"gemini"}\n');
-    chmodSync(agySettingsFileMount, 0o644);
-  }
-
   const args = buildDockerRunArgs({
     image: request.image,
     workspaceDir: request.workspaceDir,
@@ -179,7 +162,6 @@ export async function runInDocker(
     envKeys: envKeysForContainer,
     timeoutSeconds: request.timeoutSeconds,
     tokenFileMount,
-    agySettingsFileMount,
     platform: request.platform,
   });
 
@@ -191,14 +173,7 @@ export async function runInDocker(
     }
   }
 
-  let res: ProcessResult;
-  try {
-    res = await runner('docker', args, request.timeoutSeconds, forwardedEnv);
-  } finally {
-    if (agySettingsTempDir !== undefined) {
-      rmSync(agySettingsTempDir, { recursive: true, force: true });
-    }
-  }
+  const res = await runner('docker', args, request.timeoutSeconds, forwardedEnv);
   if (res.timedOut) {
     return {
       kind: 'infra_error',

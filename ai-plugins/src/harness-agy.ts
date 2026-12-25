@@ -1,7 +1,7 @@
 import type { ParsedHarnessOutput, TokenUsage } from './types.js';
 
 const INFRA_ERROR_RE =
-  /\b429\b|rate[- ]?limit|too many requests|quota exceeded|oauth.*rejected|invalid.*token|\b401\b|unauthorized|permission.*denied|authentication required|not authenticated|not logged in|sign in with agy|ECONNRESET|ETIMEDOUT/i;
+  /\b429\b|rate[- ]?limit|too many requests|quota exceeded|oauth.*rejected|invalid.*token|\b401\b|unauthorized|permission.*denied|authentication required|not authenticated|not logged in|sign in with agy|API_KEY_INVALID|API key not valid|INVALID_ARGUMENT|ECONNRESET|ETIMEDOUT/i;
 
 const PATH_KEYS = ['Path', 'path', 'AbsolutePath', 'file_path', 'TargetFile', 'SearchPath', 'DirectoryPath'] as const;
 
@@ -11,25 +11,25 @@ const SKILL_PATH_RE = /\/\.agents\/skills\/([^/]+)\/SKILL\.md$/;
 export interface AgyCommandInput {
   readonly prompt: string;
   readonly model: string;
+  readonly useGeminiApiKey?: boolean;
 }
 
 /**
  * Builds the headless `agy` CLI argv executed inside the Docker container.
  */
 export function buildAgyCommand(input: AgyCommandInput): string[] {
-  return [
+  const args = [
     'agy',
     '--no-server',
     '--mode',
     'accept-edits',
     '--dangerously-skip-permissions',
-    '--model',
-    input.model,
-    '--output-format',
-    'stream-json',
-    '--prompt',
-    input.prompt,
   ];
+  if (input.useGeminiApiKey === true) {
+    args.push('--settings', '{"modelProvider":"gemini"}');
+  }
+  args.push('--model', input.model, '--output-format', 'stream-json', '--prompt', input.prompt);
+  return args;
 }
 
 /**

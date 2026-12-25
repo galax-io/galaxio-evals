@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
@@ -51,7 +49,6 @@ describe('docker-runner', () => {
       envKeys: [],
       timeoutSeconds: 120,
       tokenFileMount: '/tmp/oauth-token',
-      agySettingsFileMount: '/tmp/settings.json',
     });
     const agyJoined = withToken.join(' ');
     assert.match(agyJoined, /\/tmp\/plugin-123\/\.agents\/skills:\/home\/nonroot\/\.agents\/skills:ro/);
@@ -60,22 +57,13 @@ describe('docker-runner', () => {
       agyJoined,
       /\/tmp\/oauth-token:\/home\/nonroot\/\.gemini\/antigravity-cli\/antigravity-oauth-token:ro/,
     );
-    assert.match(
-      agyJoined,
-      /\/tmp\/settings\.json:\/home\/nonroot\/\.gemini\/antigravity-cli\/settings\.json:ro/,
-    );
+    assert.doesNotMatch(agyJoined, /settings\.json/);
   });
 
-  it('mounts temporary gemini settings.json for agy GEMINI_API_KEY and cleans it up', async () => {
-    let seenMountPath: string | undefined;
-    let seenContent: unknown;
+  it('forwards GEMINI_API_KEY without mounting settings.json', async () => {
+    let capturedArgs: readonly string[] = [];
     const stubRunner: ProcessRunner = async (_cmd, args) => {
-      const targetSuffix = ':/home/nonroot/.gemini/antigravity-cli/settings.json:ro';
-      const mountArg = args.find((a) => a.endsWith(targetSuffix));
-      assert.ok(mountArg, 'expected settings.json bind mount');
-      seenMountPath = mountArg.slice(0, -targetSuffix.length);
-      assert.ok(existsSync(seenMountPath), 'expected temp settings.json to exist during execution');
-      seenContent = JSON.parse(readFileSync(seenMountPath, 'utf8'));
+      capturedArgs = args;
       return { exitCode: 0, stdout: '', stderr: '', timedOut: false };
     };
 
@@ -93,9 +81,9 @@ describe('docker-runner', () => {
     );
 
     assert.equal(result.kind, 'completed');
-    assert.deepEqual(seenContent, { modelProvider: 'gemini' });
-    assert.ok(seenMountPath);
-    assert.equal(existsSync(dirname(seenMountPath)), false, 'expected temp settings dir to be removed');
+    const joined = capturedArgs.join(' ');
+    assert.match(joined, /-e GEMINI_API_KEY/);
+    assert.doesNotMatch(joined, /settings\.json/);
   });
 
   it('mounts oauth token without settings.json for agy AGY_OAUTH_TOKEN_FILE', async () => {

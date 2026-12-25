@@ -605,6 +605,14 @@ async function runCli(argv: readonly string[]): Promise<number> {
       });
 
       await writeFile(join(resultsDir, `summary-${harness}.md`), summary, 'utf8');
+      console.log(summary);
+      for (const trial of candidateTrials) {
+        if (trial.verdict.status !== 'pass') {
+          console.log(
+            `[${harness}] ${trial.caseId}: ${trial.verdict.status} (${trial.verdict.category ?? 'none'}) — ${trial.verdict.reason}`,
+          );
+        }
+      }
       await appendHistoryRecord(join(resultsDir, 'history.jsonl'), {
         ts: new Date().toISOString(),
         plugin: args.plugin,
@@ -643,6 +651,12 @@ async function runCli(argv: readonly string[]): Promise<number> {
         if (gate.status !== 'pass') {
           overallExit = 1;
         }
+      } else if (
+        candidateTrials.length === 0 ||
+        candidateAgg.totalInfraErrors > 0 ||
+        candidateAgg.cases.some((c) => c.validTrials === 0)
+      ) {
+        overallExit = 1;
       }
     }
 
