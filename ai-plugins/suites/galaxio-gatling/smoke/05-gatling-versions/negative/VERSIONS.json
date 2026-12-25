@@ -1,0 +1,7 @@
+{
+  "gatling": "3.13.5",
+  "gatling-picatinny": "0.18.2",
+  "gatling-jdbc-plugin": "0.17.2",
+  "gatling-kafka-plugin": "0.20.5",
+  "gatling-amqp-plugin": "1.0.4"
+}

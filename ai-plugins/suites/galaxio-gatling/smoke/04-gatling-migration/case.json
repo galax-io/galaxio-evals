@@ -1,0 +1,11 @@
+{
+  "id": "04-gatling-migration",
+  "plugin": "galaxio-gatling",
+  "skill": "gatling-migration",
+  "suite": "smoke",
+  "kind": "outcome",
+  "prompt": "Upgrade this sbt Scala project from Gatling 3.11.5 (with gatling-picatinny 1.10.4) to the default 3.13.x line, updating gatling-sbt to at least 4.10.2.",
+  "expectedSkill": "gatling-migration",
+  "timeoutSeconds": 300,
+  "expectedNegativeCategory": "invariant_violation"
+}

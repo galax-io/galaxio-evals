@@ -1,0 +1,12 @@
+{
+  "id": "06-extend-existing",
+  "plugin": "galaxio-gatling",
+  "skill": "galaxio-gatling-pro",
+  "suite": "smoke",
+  "kind": "outcome",
+  "prompt": "Add a new ItemsSimulation.scala under src/test/scala/simulations/ calling GET /api/items without modifying build.sbt or existing simulations.",
+  "expectedSkill": "galaxio-gatling-pro",
+  "allowedPaths": ["src/test/scala/simulations/ItemsSimulation.scala"],
+  "timeoutSeconds": 300,
+  "expectedNegativeCategory": "unrequested_edit"
+}

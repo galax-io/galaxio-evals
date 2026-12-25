@@ -23,7 +23,9 @@ __pycache__/
 .specify/integrations/*.manifest.json
 .specify/workflows/workflow-registry.json
 
-# build output
+# build & eval output
 node_modules/
 dist/
+ai-plugins/results/
+.promptfoo/
 *.log

@@ -1,0 +1,10 @@
+<project>
+  <dependencies>
+    <dependency>
+      <groupId>org.galaxio</groupId>
+      <artifactId>gatling-jdbc-plugin_2.13</artifactId>
+      <version>0.13.0</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

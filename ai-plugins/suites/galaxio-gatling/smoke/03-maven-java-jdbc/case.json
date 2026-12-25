@@ -1,0 +1,11 @@
+{
+  "id": "03-maven-java-jdbc",
+  "plugin": "galaxio-gatling",
+  "skill": "galaxio-gatling-pro",
+  "suite": "smoke",
+  "kind": "outcome",
+  "prompt": "Configure a Maven Java 17 Gatling 3.13.x project with org.galaxio:gatling-jdbc-plugin_2.13 and a PostgreSQL JDBC driver.",
+  "expectedSkill": "galaxio-gatling-pro",
+  "timeoutSeconds": 300,
+  "expectedNegativeCategory": "invariant_violation"
+}

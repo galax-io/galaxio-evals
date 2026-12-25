@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "plugin": "galaxio-gatling",
+  "pluginVersion": null,
+  "ref": "main",
+  "sha": "0000000000000000000000000000000000000000",
+  "updatedAt": "2026-12-25T18:00:00Z",
+  "status": "pending",
+  "publicCasesCount": 8,
+  "harnesses": [],
+  "summary": {
+    "passAtKPercent": null,
+    "passCaretKPercent": null,
+    "noPluginPassAtKPercent": null,
+    "deltaVsNoPluginPp": null
+  },
+  "badge": {
+    "label": "galaxio-gatling eval",
+    "message": "pending first live run",
+    "color": "lightgrey"
+  }
+}
