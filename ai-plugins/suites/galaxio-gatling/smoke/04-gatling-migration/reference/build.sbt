@@ -1,3 +1,4 @@
+// migrated from Gatling 3.11.5 (picatinny 1.10.4)
 ThisBuild / scalaVersion := "2.13.18"
 
 val picatinnyVersion = "1.31.0"

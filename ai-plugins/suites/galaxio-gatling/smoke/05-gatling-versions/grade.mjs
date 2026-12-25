@@ -27,8 +27,9 @@ function collectVersions(node, found = new Map()) {
   }
   for (const [key, value] of Object.entries(node)) {
     if (typeof value === 'string') {
-      const name = artifactName(key);
-      if (!found.has(name)) found.set(name, value);
+      const gav = /^[^:\s]+:([^:\s]+):([^:\s]+)$/.exec(value);
+      const name = gav === null ? artifactName(key) : artifactName(gav[1]);
+      if (!found.has(name)) found.set(name, gav === null ? value : gav[2]);
     } else if (value !== null && typeof value === 'object') {
       if (!Array.isArray(value) && typeof value.version === 'string' && !found.has(artifactName(key))) {
         found.set(artifactName(key), value.version);
