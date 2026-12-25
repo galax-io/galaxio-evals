@@ -97,6 +97,7 @@ export function buildDockerRunArgs(input: DockerRunArgsInput): string[] {
 
   if (input.tokenFileMount !== undefined) {
     args.push('-v', `${input.tokenFileMount}:/home/nonroot/.gemini/antigravity-cli/antigravity-oauth-token:ro`);
+    args.push('-v', `${input.tokenFileMount}:/home/nonroot/.gemini/antigravity-cli/antigravity-oauth-token-unified:ro`);
   }
 
   for (const key of input.envKeys) {

@@ -57,6 +57,10 @@ describe('docker-runner', () => {
       agyJoined,
       /\/tmp\/oauth-token:\/home\/nonroot\/\.gemini\/antigravity-cli\/antigravity-oauth-token:ro/,
     );
+    assert.match(
+      agyJoined,
+      /\/tmp\/oauth-token:\/home\/nonroot\/\.gemini\/antigravity-cli\/antigravity-oauth-token-unified:ro/,
+    );
     assert.doesNotMatch(agyJoined, /settings\.json/);
   });
 
@@ -109,6 +113,10 @@ describe('docker-runner', () => {
     assert.equal(result.kind, 'completed');
     const joined = capturedArgs.join(' ');
     assert.match(joined, /\/tmp\/oauth-token:\/home\/nonroot\/\.gemini\/antigravity-cli\/antigravity-oauth-token:ro/);
+    assert.match(
+      joined,
+      /\/tmp\/oauth-token:\/home\/nonroot\/\.gemini\/antigravity-cli\/antigravity-oauth-token-unified:ro/,
+    );
     assert.doesNotMatch(joined, /settings\.json/);
   });
 
