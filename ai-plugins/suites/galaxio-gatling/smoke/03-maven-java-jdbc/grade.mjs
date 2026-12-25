@@ -15,12 +15,20 @@ function semverGte(version, min) {
   return true;
 }
 
+function resolveVersion(pom, raw) {
+  const ref = /^\$\{([^}]+)\}$/.exec(raw ?? '');
+  if (ref === null) return raw;
+  const escaped = ref[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const prop = new RegExp(`<${escaped}>\\s*([^<\\s]+)\\s*</${escaped}>`).exec(pom);
+  return prop?.[1] ?? null;
+}
+
 export async function grade({ workspaceDir }) {
   const pom = await readFile(join(workspaceDir, 'pom.xml'), 'utf8').catch(() => null);
   const jdbcMatch = pom
     ? /<artifactId>\s*gatling-jdbc-plugin_2\.13\s*<\/artifactId>\s*<version>\s*([^<\s]+)\s*<\/version>/.exec(pom)
     : null;
-  const jdbcVersion = jdbcMatch?.[1] ?? null;
+  const jdbcVersion = pom ? resolveVersion(pom, jdbcMatch?.[1] ?? null) : null;
   const checks = [
     {
       name: 'jdbc-plugin-0.19-plus',
@@ -30,7 +38,7 @@ export async function grade({ workspaceDir }) {
     },
     {
       name: 'no-mispublished-0.13.0',
-      pass: pom !== null && !/<version>\s*0\.13\.0\s*<\/version>/.test(pom),
+      pass: pom !== null && jdbcVersion !== '0.13.0',
       category: 'invariant_violation',
       detail: 'pom.xml must not pin mis-published gatling-jdbc-plugin 0.13.0',
     },
