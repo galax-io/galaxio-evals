@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
-import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { aggregateSuite, buildCommitStatusPayload, compareSuites, evaluateReleaseGate } from './metrics.js';
-import { resolvePluginRef } from './plugin-source.js';
+import { resolvePluginRef, stagePluginForHarness, type GitRunner } from './plugin-source.js';
 import { buildPublicEvalReport, writePublicReport } from './public-report.js';
 import { appendHistoryRecord, renderMarkdownSummary } from './report.js';
 import type {
@@ -155,6 +156,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
 /** Input for generating a Promptfoo config object. */
 export interface BuildPromptfooConfigInput {
   readonly cases: readonly EvalCase[];
+  readonly caseDirs?: Readonly<Record<string, string>>;
   readonly harness: HarnessName;
   readonly model: string;
   readonly image: string;
@@ -162,6 +164,7 @@ export interface BuildPromptfooConfigInput {
   readonly baselineSha: string | null;
   readonly candidatePluginDir: string;
   readonly baselinePluginDir: string | null;
+  readonly includeNoPluginBaseline?: boolean;
   readonly providerModulePath: string;
   readonly trials: number;
   readonly mode: 'offline' | 'live';
@@ -194,7 +197,7 @@ export function buildPromptfooConfig(input: BuildPromptfooConfigInput): {
     },
   ];
 
-  if (input.baselineSha !== null) {
+  if (input.baselineSha !== null || input.includeNoPluginBaseline === true) {
     providers.push({
       id: providerRef,
       label: `baseline:${input.harness}`,
@@ -214,10 +217,18 @@ export function buildPromptfooConfig(input: BuildPromptfooConfigInput): {
     description: `galaxio ai-plugins eval (${input.harness})`,
     prompts: ['{{prompt}}'],
     providers,
-    tests: input.cases.map((evalCase) => ({
-      description: `${evalCase.suite}/${evalCase.id}`,
-      vars: { prompt: evalCase.prompt, evalCase },
-    })),
+    tests: input.cases.map((evalCase) => {
+      const caseDir =
+        input.caseDirs?.[`${evalCase.suite}/${evalCase.id}`] ?? input.caseDirs?.[evalCase.id];
+      return {
+        description: `${evalCase.suite}/${evalCase.id}`,
+        vars: {
+          prompt: evalCase.prompt,
+          evalCase,
+          ...(caseDir !== undefined ? { caseDir } : {}),
+        },
+      };
+    }),
     evaluateOptions: {
       cache: false,
       repeat: input.trials,
@@ -225,19 +236,27 @@ export function buildPromptfooConfig(input: BuildPromptfooConfigInput): {
   };
 }
 
+/** Loaded `EvalCase` paired with its on-disk directory. */
+export interface LoadedSuiteCase {
+  readonly evalCase: EvalCase;
+  readonly caseDir: string;
+}
+
 /**
- * Loads all `EvalCase` manifests under `ai-plugins/suites/<plugin>/`.
+ * Loads `EvalCase` manifests paired with their directories from both
+ * `<root>/<plugin>/<suite>/<case>/case.json` and flat `<root>/<plugin>/<case>/case.json`.
  */
-export async function loadSuiteCases(
+export async function loadSuiteCasesWithDirs(
   suitesRootDir: string,
   plugin: string,
   suite: SuiteName | 'all',
   extraSuitesDirs: readonly string[] = [],
-): Promise<EvalCase[]> {
+): Promise<LoadedSuiteCase[]> {
   const targetSuites: readonly SuiteName[] =
     suite === 'all' ? ['smoke', 'regression', 'triggers'] : [suite];
+  const targetSet = new Set<SuiteName>(targetSuites);
   const roots = [suitesRootDir, ...extraSuitesDirs];
-  const loaded: EvalCase[] = [];
+  const loaded: LoadedSuiteCase[] = [];
 
   for (const root of roots) {
     for (const s of targetSuites) {
@@ -250,17 +269,76 @@ export async function loadSuiteCases(
       }
       for (const name of entries.sort()) {
         if (name.startsWith('.')) continue;
-        const casePath = join(dir, name, 'case.json');
+        const caseDir = join(dir, name);
         try {
-          const raw = await readFile(casePath, 'utf8');
-          loaded.push(JSON.parse(raw) as EvalCase);
+          const raw = await readFile(join(caseDir, 'case.json'), 'utf8');
+          loaded.push({ evalCase: JSON.parse(raw) as EvalCase, caseDir });
         } catch {
           continue;
         }
       }
     }
+
+    const flatDir = join(root, plugin);
+    let flatEntries: string[];
+    try {
+      flatEntries = await readdir(flatDir);
+    } catch {
+      continue;
+    }
+    for (const name of flatEntries.sort()) {
+      if (name.startsWith('.') || name === 'smoke' || name === 'regression' || name === 'triggers') {
+        continue;
+      }
+      const caseDir = join(flatDir, name);
+      try {
+        const raw = await readFile(join(caseDir, 'case.json'), 'utf8');
+        const evalCase = JSON.parse(raw) as EvalCase;
+        if (targetSet.has(evalCase.suite)) {
+          loaded.push({ evalCase, caseDir });
+        }
+      } catch {
+        continue;
+      }
+    }
   }
   return loaded;
+}
+
+/**
+ * Loads all `EvalCase` manifests under `ai-plugins/suites/<plugin>/`.
+ */
+export async function loadSuiteCases(
+  suitesRootDir: string,
+  plugin: string,
+  suite: SuiteName | 'all',
+  extraSuitesDirs: readonly string[] = [],
+): Promise<EvalCase[]> {
+  const withDirs = await loadSuiteCasesWithDirs(suitesRootDir, plugin, suite, extraSuitesDirs);
+  return withDirs.map((item) => item.evalCase);
+}
+
+async function fetchPluginCheckout(
+  repoUrl: string,
+  sha: string,
+  pluginName: string,
+  destDir: string,
+  git: GitRunner,
+): Promise<string> {
+  await mkdir(destDir, { recursive: true });
+  const steps: string[][] = [
+    ['init', '-q'],
+    ['remote', 'add', 'origin', repoUrl],
+    ['fetch', '-q', '--depth', '1', 'origin', sha],
+    ['checkout', '-q', 'FETCH_HEAD'],
+  ];
+  for (const step of steps) {
+    const res = await git(step, destDir);
+    if (res.exitCode !== 0) {
+      throw new Error(`git ${step[0]} failed for ${repoUrl}@${sha}: ${res.stderr.trim()}`);
+    }
+  }
+  return join(destDir, 'plugins', pluginName);
 }
 
 /** Injectable runner for `gh` invocations so unit tests remain offline. */
@@ -315,20 +393,29 @@ async function runCli(argv: readonly string[]): Promise<number> {
   const args = parseCliArgs(argv);
   const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const suitesRootDir = join(rootDir, 'ai-plugins', 'suites');
-  const publicCases = await loadSuiteCases(suitesRootDir, args.plugin, args.suite);
-  const cases =
+  const publicLoaded = await loadSuiteCasesWithDirs(suitesRootDir, args.plugin, args.suite);
+  const allLoaded =
     args.extraSuitesDirs.length > 0
-      ? await loadSuiteCases(suitesRootDir, args.plugin, args.suite, args.extraSuitesDirs)
-      : publicCases;
+      ? await loadSuiteCasesWithDirs(suitesRootDir, args.plugin, args.suite, args.extraSuitesDirs)
+      : publicLoaded;
 
-  if (cases.length === 0) {
+  if (allLoaded.length === 0) {
     console.error(`No cases found for plugin="${args.plugin}" suite="${args.suite}"`);
     return 1;
   }
 
-  const gitRunner = async (gitArgs: readonly string[]) => {
+  const cases = allLoaded.map((item) => item.evalCase);
+  const caseDirs: Record<string, string> = {};
+  for (const item of allLoaded) {
+    caseDirs[`${item.evalCase.suite}/${item.evalCase.id}`] = item.caseDir;
+  }
+
+  const gitRunner: GitRunner = async (gitArgs, cwd) => {
     try {
-      const { stdout, stderr } = await execFileAsync('git', [...gitArgs], { encoding: 'utf8' });
+      const { stdout, stderr } = await execFileAsync('git', [...gitArgs], {
+        cwd,
+        encoding: 'utf8',
+      });
       return { exitCode: 0, stdout, stderr };
     } catch (err) {
       const e = err as { code?: number; stdout?: string; stderr?: string; message?: string };
@@ -340,176 +427,227 @@ async function runCli(argv: readonly string[]): Promise<number> {
     }
   };
 
+  const isNoPluginBaseline = args.baseline === 'no-plugin';
+  const hasRefBaseline = args.baseline !== null && !isNoPluginBaseline;
+  const hasAnyBaseline = hasRefBaseline || isNoPluginBaseline;
+
   const candidateSha = await resolvePluginRef(DEFAULT_PLUGIN_REPO, args.ref, gitRunner);
-  const baselineSha =
-    args.baseline === null ? null : await resolvePluginRef(DEFAULT_PLUGIN_REPO, args.baseline, gitRunner);
+  const baselineSha = hasRefBaseline
+    ? await resolvePluginRef(DEFAULT_PLUGIN_REPO, args.baseline!, gitRunner)
+    : null;
 
   const resultsDir = join(rootDir, 'ai-plugins', 'results');
   await mkdir(resultsDir, { recursive: true });
   const providerModulePath = join(rootDir, 'dist', 'src', 'docker-agent-provider.js');
+  const stageRoot = await mkdtemp(join(tmpdir(), 'eval-plugins-'));
 
-  const promptfoo = await import('promptfoo');
+  try {
+    const candidateSourceDir =
+      process.env.CANDIDATE_PLUGIN_DIR?.trim() ||
+      (await fetchPluginCheckout(
+        DEFAULT_PLUGIN_REPO,
+        candidateSha,
+        args.plugin,
+        join(stageRoot, 'checkout-candidate'),
+        gitRunner,
+      ));
+    const baselineSourceDir =
+      baselineSha === null
+        ? null
+        : process.env.BASELINE_PLUGIN_DIR?.trim() ||
+          (await fetchPluginCheckout(
+            DEFAULT_PLUGIN_REPO,
+            baselineSha,
+            args.plugin,
+            join(stageRoot, 'checkout-baseline'),
+            gitRunner,
+          ));
 
-  let overallExit = 0;
-  const publicRows: PublicEvalHarnessRow[] = [];
+    const promptfoo = await import('promptfoo');
 
-  for (const harness of args.harnesses) {
-    const config = buildPromptfooConfig({
-      cases,
-      harness,
-      model: args.model,
-      image: args.image,
-      candidateSha,
-      baselineSha,
-      candidatePluginDir: process.env.CANDIDATE_PLUGIN_DIR ?? '',
-      baselinePluginDir: process.env.BASELINE_PLUGIN_DIR ?? null,
-      providerModulePath,
-      trials: args.trials,
-      mode: 'live',
-    });
+    let overallExit = 0;
+    const publicRows: PublicEvalHarnessRow[] = [];
 
-    const configPath = join(resultsDir, `promptfoo-${harness}.json`);
-    await writeFile(configPath, JSON.stringify(config, null, 2), 'utf8');
-
-    const startedAt = Date.now();
-    const evalRecord = await promptfoo.evaluate(
-      {
-        description: config.description,
-        prompts: config.prompts,
-        providers: config.providers,
-        tests: config.tests.map((t) => ({
-          description: t.description,
-          vars: t.vars as Record<string, string | object>,
-        })),
-      },
-      { cache: false, repeat: args.trials },
-    );
-    const evalSummary = await evalRecord.toEvaluateSummary();
-    const durationMs = Date.now() - startedAt;
-
-    const candidateTrials: TrialExecution[] = [];
-    const baselineTrials: TrialExecution[] = [];
-    const trialCounters = new Map<string, number>();
-
-    for (const row of evalSummary.results) {
-      const meta = row.response?.metadata;
-      if (meta === undefined || meta.verdict === undefined) continue;
-      const variant = (meta.variant as TrialExecution['variant']) ?? 'candidate';
-      const caseId = String(meta.caseId ?? 'unknown');
-      const key = `${variant}:${caseId}`;
-      const trialIndex = row.repeatIndex ?? trialCounters.get(key) ?? 0;
-      trialCounters.set(key, trialIndex + 1);
-
-      const execution: TrialExecution = {
-        caseId,
-        variant,
-        trialIndex,
+    for (const harness of args.harnesses) {
+      const candStage = await stagePluginForHarness({
+        sourcePluginDir: candidateSourceDir,
+        destinationDir: join(stageRoot, `stage-candidate-${harness}`),
         harness,
-        harnessVersion: String(meta.harnessVersion ?? 'unknown'),
+        variant: 'candidate',
+        pluginName: args.plugin,
+      });
+      const baseStage =
+        baselineSourceDir === null
+          ? { staged: false, mountPath: null }
+          : await stagePluginForHarness({
+              sourcePluginDir: baselineSourceDir,
+              destinationDir: join(stageRoot, `stage-baseline-${harness}`),
+              harness,
+              variant: 'baseline',
+              pluginName: args.plugin,
+            });
+
+      const config = buildPromptfooConfig({
+        cases,
+        caseDirs,
+        harness,
         model: args.model,
-        pluginSha: (meta.pluginSha as string | null) ?? null,
-        durationMs: Number(meta.durationMs ?? 0),
-        tokenUsage: (meta.tokenUsage as TrialExecution['tokenUsage']) ?? {},
-        trajectory: (meta.trajectory as TrialExecution['trajectory']) ?? {
-          activatedSkills: [],
-          readReferences: [],
+        image: args.image,
+        candidateSha,
+        baselineSha,
+        candidatePluginDir: candStage.mountPath ?? '',
+        baselinePluginDir: baseStage.mountPath,
+        includeNoPluginBaseline: isNoPluginBaseline,
+        providerModulePath,
+        trials: args.trials,
+        mode: 'live',
+      });
+
+      const configPath = join(resultsDir, `promptfoo-${harness}.json`);
+      await writeFile(configPath, JSON.stringify(config, null, 2), 'utf8');
+
+      const startedAt = Date.now();
+      const evalRecord = await promptfoo.evaluate(
+        {
+          description: config.description,
+          prompts: config.prompts,
+          providers: config.providers,
+          tests: config.tests.map((t) => ({
+            description: t.description,
+            vars: t.vars as Record<string, string | object>,
+          })),
         },
-        verdict: meta.verdict as TrialExecution['verdict'],
-      };
+        { cache: false, repeat: args.trials },
+      );
+      const evalSummary = await evalRecord.toEvaluateSummary();
+      const durationMs = Date.now() - startedAt;
 
-      if (variant === 'candidate') {
-        candidateTrials.push(execution);
-      } else {
-        baselineTrials.push(execution);
+      const candidateTrials: TrialExecution[] = [];
+      const baselineTrials: TrialExecution[] = [];
+      const trialCounters = new Map<string, number>();
+
+      for (const row of evalSummary.results) {
+        const meta = row.response?.metadata;
+        if (meta === undefined || meta.verdict === undefined) continue;
+        const variant = (meta.variant as TrialExecution['variant']) ?? 'candidate';
+        const caseId = String(meta.caseId ?? 'unknown');
+        const key = `${variant}:${caseId}`;
+        const trialIndex = row.repeatIndex ?? trialCounters.get(key) ?? 0;
+        trialCounters.set(key, trialIndex + 1);
+
+        const execution: TrialExecution = {
+          caseId,
+          variant,
+          trialIndex,
+          harness,
+          harnessVersion: String(meta.harnessVersion ?? 'unknown'),
+          model: args.model,
+          pluginSha: (meta.pluginSha as string | null) ?? null,
+          durationMs: Number(meta.durationMs ?? 0),
+          tokenUsage: (meta.tokenUsage as TrialExecution['tokenUsage']) ?? {},
+          trajectory: (meta.trajectory as TrialExecution['trajectory']) ?? {
+            activatedSkills: [],
+            readReferences: [],
+          },
+          verdict: meta.verdict as TrialExecution['verdict'],
+        };
+
+        if (variant === 'candidate') {
+          candidateTrials.push(execution);
+        } else {
+          baselineTrials.push(execution);
+        }
+      }
+
+      const candidateAgg = aggregateSuite(candidateTrials);
+      const baselineAgg = aggregateSuite(baselineTrials);
+      const comparison = hasAnyBaseline ? compareSuites(candidateAgg, baselineAgg) : undefined;
+      const gate = hasAnyBaseline ? evaluateReleaseGate(candidateAgg, baselineAgg) : undefined;
+
+      const totalTokens = candidateTrials.reduce(
+        (acc, t) => ({
+          promptTokens: acc.promptTokens + (t.tokenUsage.promptTokens ?? 0),
+          completionTokens: acc.completionTokens + (t.tokenUsage.completionTokens ?? 0),
+          totalTokens: acc.totalTokens + (t.tokenUsage.totalTokens ?? 0),
+        }),
+        { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      );
+
+      const summary = renderMarkdownSummary({
+        plugin: args.plugin,
+        suite: args.suite,
+        ref: args.ref,
+        sha: candidateSha,
+        baselineRef: args.baseline,
+        harness,
+        harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
+        model: args.model,
+        trials: args.trials,
+        durationMs,
+        tokenUsage: totalTokens,
+        candidate: candidateAgg,
+        comparison,
+      });
+
+      await writeFile(join(resultsDir, `summary-${harness}.md`), summary, 'utf8');
+      await appendHistoryRecord(join(resultsDir, 'history.jsonl'), {
+        ts: new Date().toISOString(),
+        plugin: args.plugin,
+        suite: args.suite,
+        ref: args.ref,
+        sha: candidateSha,
+        baselineRef: args.baseline,
+        harness,
+        harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
+        model: args.model,
+        trials: args.trials,
+        durationMs,
+        tokenUsage: totalTokens,
+        passAtK: candidateAgg.passAtK,
+        passCaretK: candidateAgg.passCaretK,
+        infraErrors: candidateAgg.totalInfraErrors,
+        categoryCounts: candidateAgg.categoryCounts,
+      });
+
+      publicRows.push({
+        harness,
+        model: args.model,
+        trials: args.trials,
+        passAtK: candidateAgg.passAtK,
+        passCaretK: candidateAgg.passCaretK,
+        baselinePassAtK: hasAnyBaseline ? baselineAgg.passAtK : null,
+        baselineLabel: hasAnyBaseline ? args.baseline : null,
+        infraErrors: candidateAgg.totalInfraErrors,
+      });
+
+      if (gate !== undefined) {
+        if (args.publishStatus) {
+          const payload = buildCommitStatusPayload(gate, candidateAgg);
+          await publishCommitStatus(candidateSha, payload);
+        }
+        if (gate.status !== 'pass') {
+          overallExit = 1;
+        }
       }
     }
 
-    const candidateAgg = aggregateSuite(candidateTrials);
-    const baselineAgg = aggregateSuite(baselineTrials);
-    const comparison = baselineSha !== null ? compareSuites(candidateAgg, baselineAgg) : undefined;
-    const gate = baselineSha !== null ? evaluateReleaseGate(candidateAgg, baselineAgg) : undefined;
-
-    const totalTokens = candidateTrials.reduce(
-      (acc, t) => ({
-        promptTokens: acc.promptTokens + (t.tokenUsage.promptTokens ?? 0),
-        completionTokens: acc.completionTokens + (t.tokenUsage.completionTokens ?? 0),
-        totalTokens: acc.totalTokens + (t.tokenUsage.totalTokens ?? 0),
-      }),
-      { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-    );
-
-    const summary = renderMarkdownSummary({
-      plugin: args.plugin,
-      suite: args.suite,
-      ref: args.ref,
-      sha: candidateSha,
-      baselineRef: args.baseline,
-      harness,
-      harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
-      model: args.model,
-      trials: args.trials,
-      durationMs,
-      tokenUsage: totalTokens,
-      candidate: candidateAgg,
-      comparison,
-    });
-
-    await writeFile(join(resultsDir, `summary-${harness}.md`), summary, 'utf8');
-    await appendHistoryRecord(join(resultsDir, 'history.jsonl'), {
-      ts: new Date().toISOString(),
-      plugin: args.plugin,
-      suite: args.suite,
-      ref: args.ref,
-      sha: candidateSha,
-      baselineRef: args.baseline,
-      harness,
-      harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
-      model: args.model,
-      trials: args.trials,
-      durationMs,
-      tokenUsage: totalTokens,
-      passAtK: candidateAgg.passAtK,
-      passCaretK: candidateAgg.passCaretK,
-      infraErrors: candidateAgg.totalInfraErrors,
-      categoryCounts: candidateAgg.categoryCounts,
-    });
-
-    publicRows.push({
-      harness,
-      model: args.model,
-      trials: args.trials,
-      passAtK: candidateAgg.passAtK,
-      passCaretK: candidateAgg.passCaretK,
-      baselinePassAtK: baselineSha !== null ? baselineAgg.passAtK : null,
-      baselineLabel: baselineSha !== null ? args.baseline : null,
-      infraErrors: candidateAgg.totalInfraErrors,
-    });
-
-    if (gate !== undefined) {
-      if (args.publishStatus) {
-        const payload = buildCommitStatusPayload(gate, candidateAgg);
-        await publishCommitStatus(candidateSha, payload);
-      }
-      if (gate.status !== 'pass') {
-        overallExit = 1;
-      }
+    if (args.publicReportDir !== null) {
+      const publicReport = buildPublicEvalReport({
+        plugin: args.plugin,
+        pluginVersion: args.pluginVersion,
+        ref: args.ref,
+        sha: candidateSha,
+        updatedAt: new Date().toISOString(),
+        publicCasesCount: publicLoaded.length,
+        harnesses: publicRows,
+      });
+      await writePublicReport(args.publicReportDir, publicReport);
     }
-  }
 
-  if (args.publicReportDir !== null) {
-    const publicReport = buildPublicEvalReport({
-      plugin: args.plugin,
-      pluginVersion: args.pluginVersion,
-      ref: args.ref,
-      sha: candidateSha,
-      updatedAt: new Date().toISOString(),
-      publicCasesCount: publicCases.length,
-      harnesses: publicRows,
-    });
-    await writePublicReport(args.publicReportDir, publicReport);
+    return overallExit;
+  } finally {
+    await rm(stageRoot, { recursive: true, force: true });
   }
-
-  return overallExit;
 }
 
 const isEntrypoint =

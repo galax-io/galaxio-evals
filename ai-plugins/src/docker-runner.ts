@@ -28,6 +28,7 @@ export interface DockerRunArgsInput {
   readonly envKeys: readonly string[];
   readonly timeoutSeconds: number;
   readonly tokenFileMount?: string;
+  readonly platform?: string;
 }
 
 /** Full request to execute one isolated trial inside Docker. */
@@ -39,6 +40,7 @@ export interface DockerExecutionRequest {
   readonly command: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly timeoutSeconds: number;
+  readonly platform?: string;
 }
 
 /** Normalized outcome returned by `runInDocker`. */
@@ -76,6 +78,8 @@ export function buildDockerRunArgs(input: DockerRunArgsInput): string[] {
   const args: string[] = [
     'run',
     '--rm',
+    '--platform',
+    input.platform ?? 'linux/amd64',
     '--workdir',
     '/workspace',
     '-v',
@@ -153,6 +157,7 @@ export async function runInDocker(
     envKeys: envKeysForContainer,
     timeoutSeconds: request.timeoutSeconds,
     tokenFileMount,
+    platform: request.platform,
   });
 
   const forwardedEnv: Record<string, string> = {};

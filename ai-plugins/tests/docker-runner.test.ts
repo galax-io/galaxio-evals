@@ -22,10 +22,23 @@ describe('docker-runner', () => {
 
     assert.equal(args[0], 'run');
     assert.ok(args.includes('--rm'));
+    assert.deepEqual(args.slice(2, 4), ['--platform', 'linux/amd64']);
     const joined = args.join(' ');
     assert.match(joined, /\/tmp\/ws-123:\/workspace/);
     assert.match(joined, /\/tmp\/plugin-123:\/plugin:ro/);
     assert.doesNotMatch(joined, /grade\.mjs|reference|negative|hidden/);
+
+    const customPlatformArgs = buildDockerRunArgs({
+      image: 'galaxio-eval:latest',
+      workspaceDir: '/tmp/ws-123',
+      pluginMountDir: null,
+      harness: 'claude-code',
+      command: ['claude'],
+      envKeys: [],
+      timeoutSeconds: 60,
+      platform: 'linux/arm64',
+    });
+    assert.deepEqual(customPlatformArgs.slice(2, 4), ['--platform', 'linux/arm64']);
 
     const withToken = buildDockerRunArgs({
       image: 'galaxio-eval:latest',

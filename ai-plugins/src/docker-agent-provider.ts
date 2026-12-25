@@ -1,6 +1,6 @@
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { ApiProvider, CallApiContextParams, ProviderResponse } from 'promptfoo';
@@ -30,8 +30,61 @@ export interface DockerAgentProviderConfig {
   readonly pluginSha: string | null;
   readonly pluginMountDir: string | null;
   readonly mode: 'offline' | 'live';
-  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly env?: Readonly<Record<string, string | undefined>>;
   readonly artifactsDir?: string;
+  readonly platform?: string;
+}
+
+const IGNORED_DIRS = new Set(['target', 'build', '.gradle']);
+const IGNORED_FILES = new Set(['.eval-transcript.log']);
+
+async function collectFiles(rootDir: string, currentDir = rootDir): Promise<Map<string, Buffer>> {
+  const result = new Map<string, Buffer>();
+  let entries;
+  try {
+    entries = await readdir(currentDir, { withFileTypes: true });
+  } catch {
+    return result;
+  }
+  for (const entry of entries) {
+    const full = join(currentDir, entry.name);
+    const rel = relative(rootDir, full).replaceAll('\\', '/');
+    if (entry.isDirectory()) {
+      if (IGNORED_DIRS.has(entry.name) || rel === 'project/target') {
+        continue;
+      }
+      const nested = await collectFiles(rootDir, full);
+      for (const [k, v] of nested) {
+        result.set(k, v);
+      }
+    } else if (entry.isFile()) {
+      if (IGNORED_FILES.has(entry.name)) continue;
+      result.set(rel, await readFile(full));
+    }
+  }
+  return result;
+}
+
+/**
+ * Recursively lists files added or modified relative to `starterDir`,
+ * ignoring build artifacts (`target/`, `build/`, `.gradle/`, `project/target/`) and `.eval-transcript.log`.
+ */
+export async function defaultListChangedFiles(
+  starterDir: string,
+  workspaceDir: string,
+): Promise<string[]> {
+  const before = await collectFiles(starterDir);
+  const after = await collectFiles(workspaceDir);
+  const changed: string[] = [];
+
+  for (const [rel, afterBuf] of after) {
+    const beforeBuf = before.get(rel);
+    if (beforeBuf === undefined || !beforeBuf.equals(afterBuf)) {
+      changed.push(rel);
+    }
+  }
+
+  return changed.sort();
 }
 
 /** Injectable dependencies keeping provider unit tests strictly offline. */
@@ -78,13 +131,19 @@ export default class DockerAgentProvider implements ApiProvider {
 
     const now = this.deps.now ?? Date.now;
     const startedAt = now();
-    const extraSecrets = Object.values(this.config.env).filter(
+    const effectiveEnv = this.config.env ?? process.env;
+    const extraSecrets = Object.values(effectiveEnv).filter(
       (v): v is string => typeof v === 'string' && v.trim().length > 0,
     );
 
-    const starterDir =
-      this.deps.resolveStarterDir?.(evalCase) ??
-      join(process.cwd(), 'ai-plugins', 'suites', evalCase.plugin, evalCase.suite, evalCase.id, 'starter');
+    const caseDirFromVars =
+      typeof context?.vars?.caseDir === 'string' && context.vars.caseDir.trim().length > 0
+        ? context.vars.caseDir
+        : undefined;
+    const caseDir =
+      caseDirFromVars ??
+      join(process.cwd(), 'ai-plugins', 'suites', evalCase.plugin, evalCase.suite, evalCase.id);
+    const starterDir = this.deps.resolveStarterDir?.(evalCase) ?? join(caseDir, 'starter');
     const workspaceDir = await mkdtemp(join(tmpdir(), `eval-ws-${evalCase.id}-`));
 
     try {
@@ -106,8 +165,9 @@ export default class DockerAgentProvider implements ApiProvider {
         pluginMountDir: this.config.pluginMountDir,
         harness: this.config.harness,
         command,
-        env: this.config.env,
+        env: effectiveEnv,
         timeoutSeconds: evalCase.timeoutSeconds,
+        platform: this.config.platform,
       });
 
       const durationMs = Math.max(0, now() - startedAt);
@@ -133,16 +193,9 @@ export default class DockerAgentProvider implements ApiProvider {
       const changedFiles =
         infraError !== undefined
           ? []
-          : await (this.deps.listChangedFiles?.(starterDir, workspaceDir) ?? Promise.resolve([]));
+          : await (this.deps.listChangedFiles?.(starterDir, workspaceDir) ??
+              defaultListChangedFiles(starterDir, workspaceDir));
 
-      const caseDir = join(
-        process.cwd(),
-        'ai-plugins',
-        'suites',
-        evalCase.plugin,
-        evalCase.suite,
-        evalCase.id,
-      );
       const gradeFn =
         infraError !== undefined
           ? async () => {
