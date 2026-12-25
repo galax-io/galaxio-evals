@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { DockerAgentProvider } from '../src/docker-agent-provider.js';
+import { defaultListChangedFiles, DockerAgentProvider } from '../src/docker-agent-provider.js';
 import type { EvalCase } from '../src/types.js';
 
 const sampleCase: EvalCase = {
@@ -129,6 +129,85 @@ describe('DockerAgentProvider', () => {
       assert.equal(res.metadata?.verdict?.status, 'infra_error');
       assert.equal(res.metadata?.verdict?.category, 'infra_error');
       assert.match(res.metadata?.verdict?.reason ?? '', /timeout/i);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves starter/ and grade.mjs from context.vars.caseDir and falls back to process.env', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'eval-provider-casedir-'));
+    const prevKey = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-env-fallback-token';
+    try {
+      const customCaseDir = join(root, 'holdout', 'custom-case');
+      const starterDir = join(customCaseDir, 'starter');
+      mkdirSync(starterDir, { recursive: true });
+      writeFileSync(join(starterDir, 'keep.txt'), 'ok');
+      writeFileSync(
+        join(customCaseDir, 'grade.mjs'),
+        `import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+export async function grade({ workspaceDir }) {
+  const txt = await readFile(join(workspaceDir, 'keep.txt'), 'utf8');
+  return { status: txt === 'ok' ? 'pass' : 'eval_fail', reason: txt, checks: [] };
+}
+`,
+      );
+
+      let capturedKey: string | undefined;
+      const provider = new DockerAgentProvider({
+        config: {
+          harness: 'claude-code',
+          variant: 'candidate',
+          model: 'claude-sonnet-5-6',
+          image: 'galaxio-eval:test',
+          pluginSha: 'c'.repeat(40),
+          pluginMountDir: '/tmp/plugin',
+          mode: 'live',
+        },
+        deps: {
+          runDocker: async (req) => {
+            capturedKey = req.env.ANTHROPIC_API_KEY;
+            return {
+              kind: 'completed',
+              exitCode: 0,
+              stdout: JSON.stringify({ type: 'result', result: 'done' }),
+              stderr: '',
+            };
+          },
+        },
+      });
+
+      const res = await provider.callApi(sampleCase.prompt, {
+        vars: { evalCase: sampleCase, caseDir: customCaseDir },
+        prompt: { raw: sampleCase.prompt, label: sampleCase.id },
+      });
+      assert.equal(capturedKey, 'sk-ant-env-fallback-token');
+      assert.equal(res.metadata?.verdict?.status, 'pass');
+    } finally {
+      if (prevKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = prevKey;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('defaultListChangedFiles detects added and modified files while ignoring build dirs', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'eval-diff-'));
+    try {
+      const starter = join(root, 'starter');
+      const ws = join(root, 'ws');
+      mkdirSync(starter, { recursive: true });
+      mkdirSync(join(ws, 'target'), { recursive: true });
+      mkdirSync(join(ws, 'project', 'target'), { recursive: true });
+      writeFileSync(join(starter, 'build.sbt'), 'old');
+      writeFileSync(join(ws, 'build.sbt'), 'new');
+      writeFileSync(join(ws, 'Added.scala'), 'object Added');
+      writeFileSync(join(ws, 'target', 'out.class'), 'ignored');
+      writeFileSync(join(ws, 'project', 'target', 'cache'), 'ignored');
+      writeFileSync(join(ws, '.eval-transcript.log'), 'ignored');
+
+      const changed = await defaultListChangedFiles(starter, ws);
+      assert.deepEqual(changed, ['Added.scala', 'build.sbt']);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

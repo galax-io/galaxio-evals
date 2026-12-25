@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { buildPromptfooConfig, loadSuiteCases, parseCliArgs, publishCommitStatus } from '../src/cli.js';
+import {
+  buildPromptfooConfig,
+  loadSuiteCases,
+  loadSuiteCasesWithDirs,
+  parseCliArgs,
+  publishCommitStatus,
+} from '../src/cli.js';
 import type { CommitStatusPayload, EvalCase } from '../src/types.js';
 
 const cases: EvalCase[] = [
@@ -126,6 +132,62 @@ describe('cli', () => {
         ['01-pub', '02-extra'],
       );
     } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('discovers flat holdout cases, supports --baseline no-plugin, propagates caseDir, and omits secrets', async () => {
+    const prevKey = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-never-serialize-me';
+    const root = mkdtempSync(join(tmpdir(), 'eval-cli-flat-'));
+    try {
+      const flatCaseDir = join(root, 'holdout', 'galaxio-gatling', '01-flat-holdout');
+      mkdirSync(flatCaseDir, { recursive: true });
+      writeFileSync(
+        join(flatCaseDir, 'case.json'),
+        JSON.stringify({ ...cases[0], id: '01-flat-holdout', suite: 'regression' }),
+      );
+
+      const loaded = await loadSuiteCasesWithDirs(join(root, 'missing-pub'), 'galaxio-gatling', 'all', [
+        join(root, 'holdout'),
+      ]);
+      assert.equal(loaded.length, 1);
+      assert.equal(loaded[0]!.evalCase.id, '01-flat-holdout');
+      assert.equal(loaded[0]!.caseDir, flatCaseDir);
+
+      const filtered = await loadSuiteCasesWithDirs(
+        join(root, 'missing-pub'),
+        'galaxio-gatling',
+        'smoke',
+        [join(root, 'holdout')],
+      );
+      assert.equal(filtered.length, 0);
+
+      const parsed = parseCliArgs(['--baseline', 'no-plugin']);
+      assert.equal(parsed.baseline, 'no-plugin');
+
+      const config = buildPromptfooConfig({
+        cases: loaded.map((l) => l.evalCase),
+        caseDirs: { 'regression/01-flat-holdout': flatCaseDir },
+        harness: 'claude-code',
+        model: 'claude-sonnet-5-6',
+        image: 'galaxio-eval:latest',
+        candidateSha: 'a'.repeat(40),
+        baselineSha: null,
+        candidatePluginDir: '/tmp/cand',
+        baselinePluginDir: null,
+        includeNoPluginBaseline: true,
+        providerModulePath: '/tmp/provider.js',
+        trials: 1,
+        mode: 'live',
+      });
+      assert.equal(config.providers.length, 2);
+      assert.equal(config.providers[1]!.config.variant, 'no-plugin');
+      assert.equal(config.tests[0]!.vars.caseDir, flatCaseDir);
+      assert.doesNotMatch(JSON.stringify(config), /sk-ant-never-serialize-me/);
+    } finally {
+      if (prevKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = prevKey;
       rmSync(root, { recursive: true, force: true });
     }
   });
