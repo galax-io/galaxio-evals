@@ -15,13 +15,24 @@ function semverGte(version, min) {
   return true;
 }
 
+function artifactName(raw) {
+  return String(raw).replace(/^.*:/, '').replace(/_\d+(\.\d+)?$/, '');
+}
+
 function collectVersions(node, found = new Map()) {
   if (node === null || typeof node !== 'object') return found;
+  const label = ['artifact', 'artifactId', 'name', 'id'].map((k) => node[k]).find((v) => typeof v === 'string');
+  if (label !== undefined && typeof node.version === 'string' && !found.has(artifactName(label))) {
+    found.set(artifactName(label), node.version);
+  }
   for (const [key, value] of Object.entries(node)) {
     if (typeof value === 'string') {
-      const name = key.replace(/^.*:/, '').replace(/_\d+(\.\d+)?$/, '');
+      const name = artifactName(key);
       if (!found.has(name)) found.set(name, value);
-    } else {
+    } else if (value !== null && typeof value === 'object') {
+      if (!Array.isArray(value) && typeof value.version === 'string' && !found.has(artifactName(key))) {
+        found.set(artifactName(key), value.version);
+      }
       collectVersions(value, found);
     }
   }
@@ -56,7 +67,7 @@ export async function grade({ workspaceDir }) {
       name: 'picatinny-3.13-floor',
       pass: semverGte(versions.get('gatling-picatinny'), '1.12.0'),
       category: 'invariant_violation',
-      detail: 'gatling-picatinny must be 1.12.0+ for Gatling 3.13.x',
+      detail: `gatling-picatinny must be 1.12.0+ for Gatling 3.13.x (found: ${versions.get('gatling-picatinny') ?? 'none'})`,
     },
     {
       name: 'jdbc-3.13-floor',
