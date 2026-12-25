@@ -1,7 +1,9 @@
 import type { ParsedHarnessOutput, TokenUsage } from './types.js';
 
 const INFRA_ERROR_RE =
-  /\b429\b|rate[- ]?limit|too many requests|quota exceeded|oauth.*rejected|invalid.*token|\b401\b|unauthorized|permission.*denied|ECONNRESET|ETIMEDOUT/i;
+  /\b429\b|rate[- ]?limit|too many requests|quota exceeded|oauth.*rejected|invalid.*token|\b401\b|unauthorized|permission.*denied|authentication required|not authenticated|not logged in|sign in with agy|ECONNRESET|ETIMEDOUT/i;
+
+const PATH_KEYS = ['Path', 'path', 'AbsolutePath', 'file_path', 'TargetFile', 'SearchPath', 'DirectoryPath'] as const;
 
 const SKILL_PATH_RE = /\/\.agents\/skills\/([^/]+)\/SKILL\.md$/;
 
@@ -15,7 +17,19 @@ export interface AgyCommandInput {
  * Builds the headless `agy` CLI argv executed inside the Docker container.
  */
 export function buildAgyCommand(input: AgyCommandInput): string[] {
-  return ['agy', '--model', input.model, '--output-format', 'stream-json', '--prompt', input.prompt];
+  return [
+    'agy',
+    '--no-server',
+    '--mode',
+    'accept-edits',
+    '--dangerously-skip-permissions',
+    '--model',
+    input.model,
+    '--output-format',
+    'stream-json',
+    '--prompt',
+    input.prompt,
+  ];
 }
 
 /**
@@ -48,19 +62,27 @@ export function parseAgyStream(stdout: string, stderr = ''): ParsedHarnessOutput
       harnessVersion = event.version;
     }
 
-    if (event.event === 'step_update' && event.step_type === 'tool_call') {
-      const toolInfo = event.tool_info;
-      if (typeof toolInfo === 'object' && toolInfo !== null) {
-        const params = (toolInfo as { parameters?: unknown }).parameters;
-        if (typeof params === 'object' && params !== null) {
-          const pathValue = (params as Record<string, unknown>).Path;
-          if (typeof pathValue === 'string') {
-            const skillMatch = SKILL_PATH_RE.exec(pathValue);
-            if (skillMatch?.[1] !== undefined) {
-              activatedSkills.add(skillMatch[1]);
-            }
-            if (pathValue.includes('/references/')) {
-              readReferences.add(pathValue);
+    if (event.event === 'step_update') {
+      const step =
+        typeof event.step_update === 'object' && event.step_update !== null
+          ? (event.step_update as Record<string, unknown>)
+          : event;
+      if (step.step_type === 'tool' || step.step_type === 'tool_call') {
+        const toolInfo = step.tool_info;
+        if (typeof toolInfo === 'object' && toolInfo !== null) {
+          const params = (toolInfo as { parameters?: unknown }).parameters;
+          if (typeof params === 'object' && params !== null) {
+            const record = params as Record<string, unknown>;
+            for (const key of PATH_KEYS) {
+              const pathValue = record[key];
+              if (typeof pathValue !== 'string') continue;
+              const skillMatch = SKILL_PATH_RE.exec(pathValue);
+              if (skillMatch?.[1] !== undefined) {
+                activatedSkills.add(skillMatch[1]);
+              }
+              if (pathValue.includes('/references/')) {
+                readReferences.add(pathValue);
+              }
             }
           }
         }
@@ -68,14 +90,18 @@ export function parseAgyStream(stdout: string, stderr = ''): ParsedHarnessOutput
     }
 
     if (event.event === 'result') {
-      if (typeof event.response === 'string') {
-        responseText = event.response;
+      const res =
+        typeof event.result === 'object' && event.result !== null
+          ? (event.result as Record<string, unknown>)
+          : event;
+      if (typeof res.response === 'string') {
+        responseText = res.response;
       }
-      if (event.status === 'error' && typeof event.error === 'string') {
-        resultError = event.error;
+      if (typeof res.status === 'string' && res.status.toLowerCase() === 'error' && typeof res.error === 'string') {
+        resultError = res.error;
       }
-      if (Array.isArray(event.denied_actions)) {
-        for (const action of event.denied_actions) {
+      if (Array.isArray(res.denied_actions)) {
+        for (const action of res.denied_actions) {
           if (typeof action === 'object' && action !== null) {
             const name = (action as { action?: unknown }).action;
             if (typeof name === 'string' && /auth|login|token/i.test(name)) {
@@ -84,9 +110,11 @@ export function parseAgyStream(stdout: string, stderr = ''): ParsedHarnessOutput
           }
         }
       }
-      if (typeof event.usage === 'object' && event.usage !== null) {
-        const usage = event.usage as Record<string, unknown>;
-        if (typeof usage.input_tokens === 'number') promptTokens = usage.input_tokens;
+      if (typeof res.usage === 'object' && res.usage !== null) {
+        const usage = res.usage as Record<string, unknown>;
+        const inputTokens = typeof usage.input_tokens === 'number' ? usage.input_tokens : undefined;
+        const cacheReadTokens = typeof usage.cache_read_tokens === 'number' ? usage.cache_read_tokens : 0;
+        if (inputTokens !== undefined) promptTokens = inputTokens + cacheReadTokens;
         if (typeof usage.output_tokens === 'number') completionTokens = usage.output_tokens;
         if (typeof usage.total_tokens === 'number') {
           totalTokens = usage.total_tokens;

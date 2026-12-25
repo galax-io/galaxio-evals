@@ -33,12 +33,26 @@ export interface ParsedCliArgs {
   readonly baseline: string | null;
   readonly suite: SuiteName | 'all';
   readonly harnesses: readonly HarnessName[];
-  readonly model: string;
+  readonly model: string | null;
   readonly trials: number;
   readonly image: string;
   readonly publishStatus: boolean;
   readonly extraSuitesDirs: readonly string[];
   readonly publicReportDir: string | null;
+}
+
+/**
+ * Returns the default model identifier for the given harness.
+ */
+export function defaultModelForHarness(harness: HarnessName): string {
+  return harness === 'claude-code' ? 'claude-sonnet-5-6' : 'gemini-4-neon-high';
+}
+
+/**
+ * Resolves the effective model identifier for a harness, preferring an explicit override.
+ */
+export function resolveModelForHarness(harness: HarnessName, explicitModel: string | null): string {
+  return explicitModel ?? defaultModelForHarness(harness);
 }
 
 /**
@@ -51,7 +65,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   let baseline: string | null = 'main';
   let suite: SuiteName | 'all' = 'smoke';
   let harnesses: HarnessName[] = ['claude-code'];
-  let model = 'claude-sonnet-5-6';
+  let model: string | null = null;
   let trials = 1;
   let image = 'galaxio-ai-plugins-eval:latest';
   let publishStatus = false;
@@ -469,6 +483,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
     const publicRows: PublicEvalHarnessRow[] = [];
 
     for (const harness of args.harnesses) {
+      const harnessModel = resolveModelForHarness(harness, args.model);
       const candStage = await stagePluginForHarness({
         sourcePluginDir: candidateSourceDir,
         destinationDir: join(stageRoot, `stage-candidate-${harness}`),
@@ -491,7 +506,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
         cases,
         caseDirs,
         harness,
-        model: args.model,
+        model: harnessModel,
         image: args.image,
         candidateSha,
         baselineSha,
@@ -541,7 +556,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
           trialIndex,
           harness,
           harnessVersion: String(meta.harnessVersion ?? 'unknown'),
-          model: args.model,
+          model: harnessModel,
           pluginSha: (meta.pluginSha as string | null) ?? null,
           durationMs: Number(meta.durationMs ?? 0),
           tokenUsage: (meta.tokenUsage as TrialExecution['tokenUsage']) ?? {},
@@ -581,7 +596,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
         baselineRef: args.baseline,
         harness,
         harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
-        model: args.model,
+        model: harnessModel,
         trials: args.trials,
         durationMs,
         tokenUsage: totalTokens,
@@ -599,7 +614,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
         baselineRef: args.baseline,
         harness,
         harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
-        model: args.model,
+        model: harnessModel,
         trials: args.trials,
         durationMs,
         tokenUsage: totalTokens,
@@ -611,7 +626,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
 
       publicRows.push({
         harness,
-        model: args.model,
+        model: harnessModel,
         trials: args.trials,
         passAtK: candidateAgg.passAtK,
         passCaretK: candidateAgg.passCaretK,

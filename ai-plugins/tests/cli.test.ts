@@ -10,6 +10,7 @@ import {
   loadSuiteCasesWithDirs,
   parseCliArgs,
   publishCommitStatus,
+  resolveModelForHarness,
 } from '../src/cli.js';
 import type { CommitStatusPayload, EvalCase } from '../src/types.js';
 
@@ -48,6 +49,13 @@ describe('cli', () => {
     assert.deepEqual(parsed.harnesses, ['claude-code', 'agy']);
     assert.equal(parsed.trials, 3);
     assert.equal(parsed.publishStatus, true);
+
+    assert.equal(parsed.model, null);
+    assert.equal(parseCliArgs([]).model, null);
+    assert.equal(resolveModelForHarness('claude-code', null), 'claude-sonnet-5-6');
+    assert.equal(resolveModelForHarness('agy', null), 'gemini-4-neon-high');
+    assert.equal(parseCliArgs(['--model', 'custom-model']).model, 'custom-model');
+    assert.equal(resolveModelForHarness('agy', 'custom-model'), 'custom-model');
 
     assert.throws(() => parseCliArgs(['--harness', 'unknown-cli']), /harness/i);
     assert.throws(() => parseCliArgs(['--suite', 'invalid-suite']), /suite/i);

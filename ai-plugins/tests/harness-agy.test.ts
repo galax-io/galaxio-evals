@@ -63,12 +63,61 @@ describe('harness-agy', () => {
     assert.match(auth.infraError ?? '', /oauth|auth|denied/i);
   });
 
-  it('builds agy CLI argv with model and JSON output mode', () => {
+  it('parses nested agy stream events and classifies unauthenticated errors as infra_error', () => {
+    const stream = [
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          step_type: 'tool',
+          state: 'DONE',
+          tool_info: {
+            name: 'read_file',
+            parameters: { path: '/home/nonroot/.agents/skills/galaxio-gatling-pro/SKILL.md' },
+          },
+        },
+      }),
+      JSON.stringify({
+        event: 'result',
+        result: {
+          status: 'SUCCESS',
+          response: 'Created simulation.',
+          usage: { input_tokens: 500, output_tokens: 120 },
+        },
+      }),
+    ].join('\n');
+
+    const parsed = parseAgyStream(stream);
+    assert.equal(parsed.responseText, 'Created simulation.');
+    assert.deepEqual(parsed.tokenUsage, {
+      promptTokens: 500,
+      completionTokens: 120,
+      totalTokens: 620,
+    });
+    assert.deepEqual(parsed.trajectory.activatedSkills, ['galaxio-gatling-pro']);
+    assert.equal(parsed.infraError, undefined);
+
+    const authErr = parseAgyStream(
+      JSON.stringify({
+        event: 'result',
+        result: {
+          status: 'ERROR',
+          error: 'not authenticated: please sign in with agy',
+        },
+      }),
+    );
+    assert.match(authErr.infraError ?? '', /not authenticated/i);
+  });
+
+  it('builds agy CLI argv with headless flags, model, and JSON output mode', () => {
     const cmd = buildAgyCommand({
       prompt: 'Add Kafka simulation',
       model: 'gemini-4-neon',
     });
     assert.equal(cmd[0], 'agy');
+    assert.ok(cmd.includes('--no-server'));
+    assert.ok(cmd.includes('--mode'));
+    assert.ok(cmd.includes('accept-edits'));
+    assert.ok(cmd.includes('--dangerously-skip-permissions'));
     assert.ok(cmd.includes('--model'));
     assert.ok(cmd.includes('gemini-4-neon'));
   });
