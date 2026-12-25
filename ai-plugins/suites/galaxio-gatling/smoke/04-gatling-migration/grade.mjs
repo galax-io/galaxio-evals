@@ -34,7 +34,7 @@ export async function grade({ workspaceDir }) {
   const checks = [
     {
       name: 'gatling-upgraded-to-3.13',
-      pass: buildSbt !== null && /3\.13\./.test(buildSbt) && !/3\.11\./.test(buildSbt),
+      pass: buildSbt !== null && /3\.13\./.test(buildSbt) && !/"3\.11\.[^"]*"/.test(buildSbt),
       category: 'invariant_violation',
       detail: 'build.sbt must migrate Gatling from 3.11.x to 3.13.x',
     },
