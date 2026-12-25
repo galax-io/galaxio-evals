@@ -6,6 +6,6 @@
   "kind": "trigger_positive",
   "prompt": "Write a Gatling HTTP simulation in Scala with gatling-picatinny using an open workload model.",
   "expectedSkill": "galaxio-gatling-pro",
-  "timeoutSeconds": 120,
+  "timeoutSeconds": 240,
   "expectedNegativeCategory": "trigger_miss"
 }

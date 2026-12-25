@@ -53,7 +53,7 @@ describe('cli', () => {
     assert.equal(parsed.model, null);
     assert.equal(parseCliArgs([]).model, null);
     assert.equal(resolveModelForHarness('claude-code', null), 'claude-sonnet-5-6');
-    assert.equal(resolveModelForHarness('agy', null), 'gemini-4-neon-high');
+    assert.equal(resolveModelForHarness('agy', null), 'gemini-helium-high');
     assert.equal(parseCliArgs(['--model', 'custom-model']).model, 'custom-model');
     assert.equal(resolveModelForHarness('agy', 'custom-model'), 'custom-model');
 

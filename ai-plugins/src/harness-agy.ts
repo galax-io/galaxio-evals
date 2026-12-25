@@ -117,7 +117,7 @@ export function parseAgyStream(stdout: string, stderr = ''): ParsedHarnessOutput
         if (inputTokens !== undefined) promptTokens = inputTokens + cacheReadTokens;
         if (typeof usage.output_tokens === 'number') completionTokens = usage.output_tokens;
         if (typeof usage.total_tokens === 'number') {
-          totalTokens = usage.total_tokens;
+          totalTokens = Math.max(usage.total_tokens, (promptTokens ?? 0) + (completionTokens ?? 0));
         } else if (promptTokens !== undefined || completionTokens !== undefined) {
           totalTokens = (promptTokens ?? 0) + (completionTokens ?? 0);
         }
