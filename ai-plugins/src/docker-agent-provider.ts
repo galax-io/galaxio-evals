@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import type { ApiProvider, CallApiContextParams, ProviderResponse } from 'promptfoo';
 
 import {
+  defaultProcessRunner,
   runInDocker,
   type DockerExecutionRequest,
   type DockerExecutionResult,
@@ -50,6 +51,41 @@ async function makeContainerWritable(rootDir: string): Promise<void> {
     return;
   }
   await chmod(rootDir, (info.mode & 0o111) !== 0 ? 0o777 : 0o666);
+}
+
+async function cleanupWorkspaceDir(
+  workspaceDir: string,
+  mode: 'offline' | 'live',
+  image: string,
+  platform?: string,
+): Promise<void> {
+  try {
+    await rm(workspaceDir, { recursive: true, force: true });
+  } catch {
+    if (mode === 'live') {
+      await defaultProcessRunner(
+        'docker',
+        [
+          'run',
+          '--rm',
+          '--platform',
+          platform ?? 'linux/amd64',
+          '--user',
+          '0:0',
+          '--entrypoint',
+          'sh',
+          '-v',
+          `${workspaceDir}:/cleanup`,
+          image,
+          '-c',
+          'chmod -R a+rwx /cleanup && rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?*',
+        ],
+        30,
+        {},
+      ).catch(() => undefined);
+    }
+    await rm(workspaceDir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 async function collectFiles(rootDir: string, currentDir = rootDir): Promise<Map<string, Buffer>> {
@@ -164,6 +200,11 @@ export default class DockerAgentProvider implements ApiProvider {
       await cp(starterDir, workspaceDir, { recursive: true, dereference: false });
       await makeContainerWritable(workspaceDir);
 
+      const useGeminiApiKey =
+        !(typeof effectiveEnv.AGY_OAUTH_TOKEN_FILE === 'string' && effectiveEnv.AGY_OAUTH_TOKEN_FILE.trim().length > 0) &&
+        typeof effectiveEnv.GEMINI_API_KEY === 'string' &&
+        effectiveEnv.GEMINI_API_KEY.trim().length > 0;
+
       const command =
         this.config.harness === 'claude-code'
           ? buildClaudeCommand({
@@ -171,7 +212,7 @@ export default class DockerAgentProvider implements ApiProvider {
               model: this.config.model,
               pluginMountDir: this.config.pluginMountDir === null ? null : '/plugin',
             })
-          : buildAgyCommand({ prompt, model: this.config.model });
+          : buildAgyCommand({ prompt, model: this.config.model, useGeminiApiKey });
 
       const executeDocker = this.deps.runDocker ?? ((req) => runInDocker(req));
       const dockerResult = await executeDocker({
@@ -266,7 +307,7 @@ export default class DockerAgentProvider implements ApiProvider {
         },
       };
     } finally {
-      await rm(workspaceDir, { recursive: true, force: true });
+      await cleanupWorkspaceDir(workspaceDir, this.config.mode, this.config.image, this.config.platform);
     }
   }
 }
