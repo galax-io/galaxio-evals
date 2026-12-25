@@ -16,8 +16,14 @@ function semverGte(version, min) {
 }
 
 function extractSbtArtifactVersion(content, artifact) {
-  const re = new RegExp(`"${artifact}"\\s*%\\s*"([^"]+)"`);
-  return content ? re.exec(content)?.[1] ?? null : null;
+  if (!content) return null;
+  const re = new RegExp(`"${artifact}"\\s*%\\s*(?:"([^"]+)"|([A-Za-z_][A-Za-z0-9_.]*))`);
+  const match = re.exec(content);
+  if (match === null) return null;
+  if (match[1] !== undefined) return match[1];
+  const name = match[2].replace(/^.*\./, '');
+  const def = new RegExp(`(?:lazy\\s+)?val\\s+${name}\\s*(?::\\s*String\\s*)?=\\s*"([^"]+)"`).exec(content);
+  return def?.[1] ?? null;
 }
 
 export async function grade({ workspaceDir }) {
@@ -36,7 +42,7 @@ export async function grade({ workspaceDir }) {
       name: 'picatinny-upgraded-to-1.12-plus',
       pass: semverGte(picatinnyVersion, '1.12.0'),
       category: 'invariant_violation',
-      detail: 'build.sbt must upgrade gatling-picatinny to 1.12.0+ alongside Gatling 3.13.x',
+      detail: `build.sbt must upgrade gatling-picatinny to 1.12.0+ alongside Gatling 3.13.x (found: ${picatinnyVersion ?? 'none'})`,
     },
     {
       name: 'gatling-sbt-floor',

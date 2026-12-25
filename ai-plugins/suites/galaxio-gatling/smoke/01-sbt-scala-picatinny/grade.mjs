@@ -16,8 +16,14 @@ function semverGte(version, min) {
 }
 
 function extractSbtArtifactVersion(content, artifact) {
-  const re = new RegExp(`"${artifact}"\\s*%\\s*"([^"]+)"`);
-  return content ? re.exec(content)?.[1] ?? null : null;
+  if (!content) return null;
+  const re = new RegExp(`"${artifact}"\\s*%\\s*(?:"([^"]+)"|([A-Za-z_][A-Za-z0-9_.]*))`);
+  const match = re.exec(content);
+  if (match === null) return null;
+  if (match[1] !== undefined) return match[1];
+  const name = match[2].replace(/^.*\./, '');
+  const def = new RegExp(`(?:lazy\\s+)?val\\s+${name}\\s*(?::\\s*String\\s*)?=\\s*"([^"]+)"`).exec(content);
+  return def?.[1] ?? null;
 }
 
 async function scanScala(dir, acc = { simulation: false, health: false }) {
@@ -56,7 +62,7 @@ export async function grade({ workspaceDir }) {
     name: 'gatling-3.13-picatinny-1.12-plus',
     pass: hasPicatinny313,
     category: 'compile_error',
-    detail: 'build.sbt must pair Gatling 3.13.x with gatling-picatinny 1.12.0+',
+    detail: `build.sbt must pair Gatling 3.13.x with gatling-picatinny 1.12.0+ (found: ${picatinnyVersion ?? 'none'})`,
   });
 
   const plugins = await read('project/plugins.sbt');
