@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, lstat, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -37,6 +37,20 @@ export interface DockerAgentProviderConfig {
 
 const IGNORED_DIRS = new Set(['target', 'build', '.gradle']);
 const IGNORED_FILES = new Set(['.eval-transcript.log']);
+
+async function makeContainerWritable(rootDir: string): Promise<void> {
+  const info = await lstat(rootDir);
+  if (info.isSymbolicLink()) return;
+  if (info.isDirectory()) {
+    await chmod(rootDir, 0o777);
+    const entries = await readdir(rootDir);
+    for (const name of entries) {
+      await makeContainerWritable(join(rootDir, name));
+    }
+    return;
+  }
+  await chmod(rootDir, (info.mode & 0o111) !== 0 ? 0o777 : 0o666);
+}
 
 async function collectFiles(rootDir: string, currentDir = rootDir): Promise<Map<string, Buffer>> {
   const result = new Map<string, Buffer>();
@@ -148,6 +162,7 @@ export default class DockerAgentProvider implements ApiProvider {
 
     try {
       await cp(starterDir, workspaceDir, { recursive: true, dereference: false });
+      await makeContainerWritable(workspaceDir);
 
       const command =
         this.config.harness === 'claude-code'

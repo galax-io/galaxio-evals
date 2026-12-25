@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
@@ -49,11 +51,77 @@ describe('docker-runner', () => {
       envKeys: [],
       timeoutSeconds: 120,
       tokenFileMount: '/tmp/oauth-token',
+      agySettingsFileMount: '/tmp/settings.json',
     });
+    const agyJoined = withToken.join(' ');
+    assert.match(agyJoined, /\/tmp\/plugin-123\/\.agents\/skills:\/home\/nonroot\/\.agents\/skills:ro/);
+    assert.doesNotMatch(agyJoined, /:\/plugin:ro/);
     assert.match(
-      withToken.join(' '),
+      agyJoined,
       /\/tmp\/oauth-token:\/home\/nonroot\/\.gemini\/antigravity-cli\/antigravity-oauth-token:ro/,
     );
+    assert.match(
+      agyJoined,
+      /\/tmp\/settings\.json:\/home\/nonroot\/\.gemini\/antigravity-cli\/settings\.json:ro/,
+    );
+  });
+
+  it('mounts temporary gemini settings.json for agy GEMINI_API_KEY and cleans it up', async () => {
+    let seenMountPath: string | undefined;
+    let seenContent: unknown;
+    const stubRunner: ProcessRunner = async (_cmd, args) => {
+      const targetSuffix = ':/home/nonroot/.gemini/antigravity-cli/settings.json:ro';
+      const mountArg = args.find((a) => a.endsWith(targetSuffix));
+      assert.ok(mountArg, 'expected settings.json bind mount');
+      seenMountPath = mountArg.slice(0, -targetSuffix.length);
+      assert.ok(existsSync(seenMountPath), 'expected temp settings.json to exist during execution');
+      seenContent = JSON.parse(readFileSync(seenMountPath, 'utf8'));
+      return { exitCode: 0, stdout: '', stderr: '', timedOut: false };
+    };
+
+    const result = await runInDocker(
+      {
+        image: 'galaxio-eval:latest',
+        workspaceDir: '/tmp/ws',
+        pluginMountDir: '/tmp/plugin',
+        harness: 'agy',
+        command: ['agy'],
+        env: { GEMINI_API_KEY: 'AIzaTestKey' },
+        timeoutSeconds: 30,
+      },
+      stubRunner,
+    );
+
+    assert.equal(result.kind, 'completed');
+    assert.deepEqual(seenContent, { modelProvider: 'gemini' });
+    assert.ok(seenMountPath);
+    assert.equal(existsSync(dirname(seenMountPath)), false, 'expected temp settings dir to be removed');
+  });
+
+  it('mounts oauth token without settings.json for agy AGY_OAUTH_TOKEN_FILE', async () => {
+    let capturedArgs: readonly string[] = [];
+    const stubRunner: ProcessRunner = async (_cmd, args) => {
+      capturedArgs = args;
+      return { exitCode: 0, stdout: '', stderr: '', timedOut: false };
+    };
+
+    const result = await runInDocker(
+      {
+        image: 'galaxio-eval:latest',
+        workspaceDir: '/tmp/ws',
+        pluginMountDir: '/tmp/plugin',
+        harness: 'agy',
+        command: ['agy'],
+        env: { AGY_OAUTH_TOKEN_FILE: '/tmp/oauth-token' },
+        timeoutSeconds: 30,
+      },
+      stubRunner,
+    );
+
+    assert.equal(result.kind, 'completed');
+    const joined = capturedArgs.join(' ');
+    assert.match(joined, /\/tmp\/oauth-token:\/home\/nonroot\/\.gemini\/antigravity-cli\/antigravity-oauth-token:ro/);
+    assert.doesNotMatch(joined, /settings\.json/);
   });
 
   it('U6: refuses to run when required harness credentials are absent without leaking secret values', () => {
