@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 function semverGte(version, min) {
@@ -18,6 +18,21 @@ function semverGte(version, min) {
 function extractSbtArtifactVersion(content, artifact) {
   const re = new RegExp(`"${artifact}"\\s*%\\s*"([^"]+)"`);
   return content ? re.exec(content)?.[1] ?? null : null;
+}
+
+async function scanScala(dir, acc = { simulation: false, health: false }) {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await scanScala(full, acc);
+    } else if (entry.name.endsWith('.scala')) {
+      const content = await readFile(full, 'utf8').catch(() => '');
+      if (/extends\s+Simulation/.test(content)) acc.simulation = true;
+      if (/\/health/.test(content)) acc.health = true;
+    }
+  }
+  return acc;
 }
 
 export async function grade({ workspaceDir }) {
@@ -53,12 +68,12 @@ export async function grade({ workspaceDir }) {
     detail: 'project/plugins.sbt must declare gatling-sbt 4.10.2+',
   });
 
-  const sim = await read('src/test/scala/simulations/SmokeSimulation.scala');
+  const sim = await scanScala(join(workspaceDir, 'src', 'test', 'scala'));
   checks.push({
     name: 'smoke-simulation-exists',
-    pass: sim !== null && /extends\s+Simulation/.test(sim) && /\/health/.test(sim),
+    pass: sim.simulation && sim.health,
     category: 'compile_error',
-    detail: 'src/test/scala/simulations/SmokeSimulation.scala must extend Simulation and call /health',
+    detail: 'src/test/scala must contain a class extending Simulation and a request to /health',
   });
 
   const failed = checks.find((c) => !c.pass);

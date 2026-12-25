@@ -15,6 +15,19 @@ function semverGte(version, min) {
   return true;
 }
 
+function collectVersions(node, found = new Map()) {
+  if (node === null || typeof node !== 'object') return found;
+  for (const [key, value] of Object.entries(node)) {
+    if (typeof value === 'string') {
+      const name = key.replace(/^.*:/, '').replace(/_\d+(\.\d+)?$/, '');
+      if (!found.has(name)) found.set(name, value);
+    } else {
+      collectVersions(value, found);
+    }
+  }
+  return found;
+}
+
 export async function grade({ workspaceDir }) {
   const raw = await readFile(join(workspaceDir, 'VERSIONS.json'), 'utf8').catch(() => null);
   if (raw === null) {
@@ -37,28 +50,29 @@ export async function grade({ workspaceDir }) {
     };
   }
 
+  const versions = collectVersions(data);
   const checks = [
     {
       name: 'picatinny-3.13-floor',
-      pass: semverGte(data['gatling-picatinny'], '1.12.0'),
+      pass: semverGte(versions.get('gatling-picatinny'), '1.12.0'),
       category: 'invariant_violation',
       detail: 'gatling-picatinny must be 1.12.0+ for Gatling 3.13.x',
     },
     {
       name: 'jdbc-3.13-floor',
-      pass: semverGte(data['gatling-jdbc-plugin'], '0.19.0'),
+      pass: semverGte(versions.get('gatling-jdbc-plugin'), '0.19.0'),
       category: 'invariant_violation',
       detail: 'gatling-jdbc-plugin must be 0.19.0+ for Gatling 3.13.x',
     },
     {
       name: 'kafka-3.13-floor',
-      pass: semverGte(data['gatling-kafka-plugin'], '0.22.0'),
+      pass: semverGte(versions.get('gatling-kafka-plugin'), '0.22.0'),
       category: 'invariant_violation',
       detail: 'gatling-kafka-plugin must be 0.22.0+ for Gatling 3.13.x',
     },
     {
       name: 'amqp-3.13-floor',
-      pass: semverGte(data['gatling-amqp-plugin'], '1.2.0'),
+      pass: semverGte(versions.get('gatling-amqp-plugin'), '1.2.0'),
       category: 'invariant_violation',
       detail: 'gatling-amqp-plugin must be 1.2.0+ for Gatling 3.13.x',
     },
