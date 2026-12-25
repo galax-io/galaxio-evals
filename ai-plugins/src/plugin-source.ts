@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, readdir, readlink, realpath } from 'node:fs/promises';
+import { chmod, cp, lstat, mkdir, readdir, readlink, realpath } from 'node:fs/promises';
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path';
 
 import type { EvalVariant, HarnessName } from './types.js';
@@ -99,6 +99,20 @@ async function assertNoEscapingSymlinks(rootDir: string, currentDir: string): Pr
   }
 }
 
+async function makeContainerReadable(rootDir: string): Promise<void> {
+  const info = await lstat(rootDir);
+  if (info.isSymbolicLink()) return;
+  if (info.isDirectory()) {
+    await chmod(rootDir, 0o755);
+    const entries = await readdir(rootDir);
+    for (const name of entries) {
+      await makeContainerReadable(join(rootDir, name));
+    }
+    return;
+  }
+  await chmod(rootDir, (info.mode & 0o111) !== 0 ? 0o755 : 0o644);
+}
+
 /**
  * Stages a read-only plugin directory into the layout expected by the chosen harness.
  * Returns `{ staged: false, mountPath: null }` for `no-plugin` baseline runs.
@@ -113,6 +127,7 @@ export async function stagePluginForHarness(input: StagePluginInput): Promise<St
 
   if (input.harness === 'claude-code') {
     await cp(input.sourcePluginDir, input.destinationDir, { recursive: true, dereference: false });
+    await makeContainerReadable(input.destinationDir);
     return { staged: true, mountPath: input.destinationDir };
   }
 
@@ -120,5 +135,6 @@ export async function stagePluginForHarness(input: StagePluginInput): Promise<St
   const destSkills = join(input.destinationDir, '.agents', 'skills');
   await mkdir(destSkills, { recursive: true });
   await cp(sourceSkills, destSkills, { recursive: true, dereference: false });
+  await makeContainerReadable(input.destinationDir);
   return { staged: true, mountPath: input.destinationDir };
 }
