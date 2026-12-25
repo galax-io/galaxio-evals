@@ -39,6 +39,7 @@ TypeScript (Node 22), `pnpm`, `node:test`, `Promptfoo`, Docker, bash.
 
 - **Rely on:** `.specify/memory/constitution.md` (principles), `package.json` (dependencies), `.github/workflows/` (CI and release).
 - **Do not:** store private holdout checks, secrets, or tokens in this public repository; mutate live `galax-io` repos during evals; attach self-hosted runners to this public repository; edit `.specify/` outside `.specify/memory/`.
+- **Never:** write explanatory comments inside function, method, or test bodies (comments are strictly for package/declaration documentation and mandatory tool directives); when changing code that holds such a comment, remove it and rework the code it excuses.
 
 ## Release
 

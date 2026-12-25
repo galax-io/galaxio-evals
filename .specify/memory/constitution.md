@@ -55,10 +55,14 @@ Public repositories never run self-hosted runners or hold provider keys in pull 
 - Test strength is verified, not assumed: mutation testing on the changed files where a
   mutation tool exists, and a deliberate-mutant spot check where it does not.
 
+### 7. Documentation-Only Comments
+
+- **Documentation-only comments:** Code comments MUST be used strictly for documentation attached to packages or declarations (public API docs, docstrings, generated or contract documentation) and mandatory tool directives (`// Deprecated:`, `//nolint:` with reason, `//go:`, `# shellcheck disable=`, action SHA version pins, or compiler-warning suppressions). Explanatory comments inside function, method, or test bodies — whether explaining what or why, or excusing hacks, workarounds, or unclear code — are FORBIDDEN: fix the underlying code or design so it is self-explanatory. Where code you change holds such a comment, remove it and rework the code it excuses.
+
 ## Governance
 
 - Amendments land as a pull request merged by the maintainer. `AGENTS.md` must stay in sync with this file.
 - Versioning: MAJOR when a principle is removed or redefined incompatibly, MINOR when a principle or section is added or materially expanded, PATCH for clarifications.
 - Required sections for `scripts/check-rules.sh`: `## Core Principles` and `## Governance`.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-25 | **Last Amended**: 2026-12-25
+**Version**: 1.1.0 | **Ratified**: 2026-12-25 | **Last Amended**: 2026-12-25
