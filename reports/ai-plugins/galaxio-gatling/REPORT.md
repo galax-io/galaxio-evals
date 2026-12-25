@@ -1,14 +1,15 @@
 # Eval Report: `galaxio-gatling`
 
-- **Status:** `pending`
-- **Plugin version / ref:** `unreleased` (`main`, `0000000`)
-- **Updated:** `2026-12-25T18:00:00Z`
+- **Status:** `measured`
+- **Plugin version / ref:** `unreleased` (`main`, `5a50ecd`)
+- **Updated:** `2026-12-25T23:21:40.121Z`
 - **Public cases:** 8 ([suites](../../../ai-plugins/suites/galaxio-gatling/))
-- **Badge:** `galaxio-gatling eval: pending first live run`
+- **Badge:** `galaxio-gatling eval: 63%`
 
 | Harness | Model | With Plugin (pass@k / pass^k) | Without Plugin | Delta | Trials |
 | --- | --- | --- | --- | --- | --- |
-| _pending_ | — | — | — | — | — |
+| `claude-code` | `claude-sonnet-5-6` | 75% / 75% | n/a | n/a | 1 |
+| `agy` | `gemini-helium-high` | 50% / 50% | n/a | n/a | 1 |
 
 ## README Badge Snippet
 

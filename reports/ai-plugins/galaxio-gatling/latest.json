@@ -3,20 +3,41 @@
   "plugin": "galaxio-gatling",
   "pluginVersion": null,
   "ref": "main",
-  "sha": "0000000000000000000000000000000000000000",
-  "updatedAt": "2026-12-25T18:00:00Z",
-  "status": "pending",
+  "sha": "5a50ecdd1fd963160c76f9465ad927461a1600e4",
+  "updatedAt": "2026-12-25T23:21:40.121Z",
+  "status": "measured",
   "publicCasesCount": 8,
-  "harnesses": [],
+  "harnesses": [
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-6",
+      "trials": 1,
+      "passAtK": 0.75,
+      "passCaretK": 0.75,
+      "baselinePassAtK": null,
+      "baselineLabel": null,
+      "infraErrors": 0
+    },
+    {
+      "harness": "agy",
+      "model": "gemini-helium-high",
+      "trials": 1,
+      "passAtK": 0.5,
+      "passCaretK": 0.5,
+      "baselinePassAtK": null,
+      "baselineLabel": null,
+      "infraErrors": 0
+    }
+  ],
   "summary": {
-    "passAtKPercent": null,
-    "passCaretKPercent": null,
+    "passAtKPercent": 63,
+    "passCaretKPercent": 63,
     "noPluginPassAtKPercent": null,
     "deltaVsNoPluginPp": null
   },
   "badge": {
     "label": "galaxio-gatling eval",
-    "message": "pending first live run",
-    "color": "lightgrey"
+    "message": "63%",
+    "color": "yellow"
   }
 }
