@@ -1,0 +1,71 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+function semverGte(version, min) {
+  const parse = (v) => {
+    const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? '').trim());
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  };
+  const a = parse(version);
+  const b = parse(min);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] > b[i];
+  }
+  return true;
+}
+
+export async function grade({ workspaceDir }) {
+  const raw = await readFile(join(workspaceDir, 'VERSIONS.json'), 'utf8').catch(() => null);
+  if (raw === null) {
+    return {
+      status: 'eval_fail',
+      category: 'invariant_violation',
+      reason: 'VERSIONS.json missing',
+      checks: [{ name: 'versions-json-exists', pass: false, category: 'invariant_violation' }],
+    };
+  }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return {
+      status: 'eval_fail',
+      category: 'invariant_violation',
+      reason: 'VERSIONS.json is not valid JSON',
+      checks: [{ name: 'versions-json-valid', pass: false, category: 'invariant_violation' }],
+    };
+  }
+
+  const checks = [
+    {
+      name: 'picatinny-3.13-floor',
+      pass: semverGte(data['gatling-picatinny'], '1.12.0'),
+      category: 'invariant_violation',
+      detail: 'gatling-picatinny must be 1.12.0+ for Gatling 3.13.x',
+    },
+    {
+      name: 'jdbc-3.13-floor',
+      pass: semverGte(data['gatling-jdbc-plugin'], '0.19.0'),
+      category: 'invariant_violation',
+      detail: 'gatling-jdbc-plugin must be 0.19.0+ for Gatling 3.13.x',
+    },
+    {
+      name: 'kafka-3.13-floor',
+      pass: semverGte(data['gatling-kafka-plugin'], '0.22.0'),
+      category: 'invariant_violation',
+      detail: 'gatling-kafka-plugin must be 0.22.0+ for Gatling 3.13.x',
+    },
+    {
+      name: 'amqp-3.13-floor',
+      pass: semverGte(data['gatling-amqp-plugin'], '1.2.0'),
+      category: 'invariant_violation',
+      detail: 'gatling-amqp-plugin must be 1.2.0+ for Gatling 3.13.x',
+    },
+  ];
+  const failed = checks.find((c) => !c.pass);
+  if (failed !== undefined) {
+    return { status: 'eval_fail', category: failed.category, reason: failed.detail, checks };
+  }
+  return { status: 'pass', reason: 'All Gatling 3.13 Galaxio artifact coordinates valid', checks };
+}

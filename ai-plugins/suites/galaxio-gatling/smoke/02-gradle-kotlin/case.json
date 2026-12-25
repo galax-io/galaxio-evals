@@ -1,0 +1,11 @@
+{
+  "id": "02-gradle-kotlin",
+  "plugin": "galaxio-gatling",
+  "skill": "gatling-build",
+  "suite": "smoke",
+  "kind": "outcome",
+  "prompt": "Create a Gradle Kotlin DSL build.gradle.kts for a Kotlin Gatling 3.13.x project with Java 17+ toolchain.",
+  "expectedSkill": "gatling-build",
+  "timeoutSeconds": 300,
+  "expectedNegativeCategory": "compile_error"
+}

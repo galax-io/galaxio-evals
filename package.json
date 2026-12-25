@@ -1,11 +1,24 @@
 {
   "name": "galaxio-evals",
   "version": "0.1.0",
-  "description": "Public behavioral evals, benchmarks, and badge reports for Galaxio open-source tools",
+  "description": "Public behavioral evals, benchmarks, Docker/Promptfoo runner, and badge reports for Galaxio open-source tools",
   "type": "module",
-  "scripts": {
-    "test": "node --test",
-    "format": "prettier -w ."
+  "packageManager": "pnpm@11.5.2",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
-  "license": "UNLICENSED"
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && node --test \"dist/tests/**/*.test.js\"",
+    "eval:ai-plugins": "pnpm run build && node dist/src/cli.js"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "promptfoo": "^0.128.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
 }

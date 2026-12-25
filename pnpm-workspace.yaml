@@ -1,0 +1,9 @@
+# This repository is its own pnpm workspace root. It is cloned inside the
+# orchestrator's folder, whose pnpm-workspace.yaml would otherwise capture it:
+# pnpm walks up to the nearest workspace file.
+packages: []
+allowBuilds:
+  esbuild: true
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
