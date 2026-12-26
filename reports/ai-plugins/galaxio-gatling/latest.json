@@ -4,40 +4,40 @@
   "pluginVersion": null,
   "ref": "main",
   "sha": "5a50ecdd1fd963160c76f9465ad927461a1600e4",
-  "updatedAt": "2026-12-25T23:45:37.466Z",
+  "updatedAt": "2026-12-26T04:21:36.968Z",
   "status": "measured",
   "publicCasesCount": 8,
   "harnesses": [
     {
       "harness": "claude-code",
       "model": "claude-sonnet-5-6",
-      "trials": 1,
-      "passAtK": 0.875,
-      "passCaretK": 0.875,
+      "trials": 3,
+      "passAtK": 1,
+      "passCaretK": 1,
       "baselinePassAtK": null,
       "baselineLabel": null,
       "infraErrors": 0
     },
     {
       "harness": "agy",
-      "model": "gemini-helium-high",
-      "trials": 1,
-      "passAtK": 0.75,
-      "passCaretK": 0.75,
+      "model": "gemini-helium-medium",
+      "trials": 3,
+      "passAtK": 1,
+      "passCaretK": 1,
       "baselinePassAtK": null,
       "baselineLabel": null,
       "infraErrors": 0
     }
   ],
   "summary": {
-    "passAtKPercent": 81,
-    "passCaretKPercent": 81,
+    "passAtKPercent": 100,
+    "passCaretKPercent": 100,
     "noPluginPassAtKPercent": null,
     "deltaVsNoPluginPp": null
   },
   "badge": {
     "label": "galaxio-gatling eval",
-    "message": "81%",
-    "color": "green"
+    "message": "100%",
+    "color": "brightgreen"
   }
 }

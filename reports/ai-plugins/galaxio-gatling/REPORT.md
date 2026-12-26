@@ -2,14 +2,14 @@
 
 - **Status:** `measured`
 - **Plugin version / ref:** `unreleased` (`main`, `5a50ecd`)
-- **Updated:** `2026-12-25T23:45:37.466Z`
+- **Updated:** `2026-12-26T04:21:36.968Z`
 - **Public cases:** 8 ([suites](../../../ai-plugins/suites/galaxio-gatling/))
-- **Badge:** `galaxio-gatling eval: 81%`
+- **Badge:** `galaxio-gatling eval: 100%`
 
 | Harness | Model | With Plugin (pass@k / pass^k) | Without Plugin | Delta | Trials |
 | --- | --- | --- | --- | --- | --- |
-| `claude-code` | `claude-sonnet-5-6` | 88% / 88% | n/a | n/a | 1 |
-| `agy` | `gemini-helium-high` | 75% / 75% | n/a | n/a | 1 |
+| `claude-code` | `claude-sonnet-5-6` | 100% / 100% | n/a | n/a | 3 |
+| `agy` | `gemini-helium-medium` | 100% / 100% | n/a | n/a | 3 |
 
 ## README Badge Snippet
 
