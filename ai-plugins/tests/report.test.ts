@@ -65,6 +65,24 @@ describe('report', () => {
     ]) {
       assert.ok(md.includes(needle), `expected summary to include "${needle}"`);
     }
+    assert.equal(md.includes('cached='), false);
+
+    const mdWithCache = renderMarkdownSummary({
+      plugin: 'galaxio-gatling',
+      suite: 'smoke',
+      ref: 'feat/x',
+      sha: '0123456789abcdef0123456789abcdef01234567',
+      baselineRef: 'main',
+      harness: 'agy',
+      harnessVersion: '1.6.1',
+      model: 'gemini-helium-medium',
+      trials: 3,
+      durationMs: 267000,
+      tokenUsage: { promptTokens: 4500, completionTokens: 1200, totalTokens: 5700, cachedTokens: 210000 },
+      candidate,
+      comparison,
+    });
+    assert.ok(mdWithCache.includes('in=4500, out=1200, total=5700, cached=210000'));
   });
 
   it('U22: appends valid single-line JSONL HistoryRecord entries without overwriting earlier lines', async () => {

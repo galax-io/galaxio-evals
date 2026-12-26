@@ -155,12 +155,137 @@ describe('public-report', () => {
     for (const output of [json, md]) {
       assert.doesNotMatch(output, /galaxio-sdlc-evals|secret-holdout-case|sk-ant-secretvalue123456/);
     }
-    assert.match(md, /\| Harness \| Model \| With Plugin \(pass@k \/ pass\^k\) \| Without Plugin \| Delta \| Trials \|/);
+    assert.match(
+      md,
+      /\| Harness \| Model \| With Plugin \(pass@k \/ pass\^k\) \| Without Plugin \| Delta \| Trials \| Infra Errors \| Duration \| Tokens \(in \/ out \/ cached\) \|/,
+    );
     assert.match(md, /ai-plugins\/suites\/galaxio-gatling\//);
 
     const snippet = buildBadgeSnippet('galaxio-gatling');
     assert.match(snippet, /img\.shields\.io\/badge\/dynamic\/json/);
     assert.match(snippet, /galax-io\/galaxio-evals/);
     assert.match(decodeURIComponent(snippet), /reports\/ai-plugins\/galaxio-gatling\/latest\.json/);
+  });
+
+  it('renders duration, token usage, per-case matrix, failure breakdown, and strips holdout cases', () => {
+    const report = buildPublicEvalReport({
+      plugin: 'galaxio-gatling',
+      pluginVersion: '0.4.0',
+      ref: 'main',
+      sha: 'e'.repeat(40),
+      updatedAt: '2026-12-26T06:00:00Z',
+      publicCasesCount: 2,
+      harnesses: [
+        {
+          harness: 'claude-code',
+          harnessVersion: '2.1.40',
+          model: 'claude-sonnet-5-6',
+          trials: 3,
+          passAtK: 1,
+          passCaretK: 0.75,
+          baselinePassAtK: null,
+          baselineLabel: null,
+          infraErrors: 0,
+          durationMs: 714000,
+          tokenUsage: {
+            promptTokens: 42018,
+            completionTokens: 127166,
+            totalTokens: 169184,
+            cachedTokens: 195000,
+          },
+          categoryCounts: { unrequested_edit: 2, infra_error: 0 },
+          cases: [
+            {
+              caseId: '01-sbt-scala-http',
+              suite: 'smoke',
+              passedTrials: 3,
+              validTrials: 3,
+              infraErrors: 0,
+              passAtK: 1,
+              passCaretK: 1,
+            },
+            {
+              caseId: '06-extend-existing',
+              suite: 'smoke',
+              passedTrials: 1,
+              validTrials: 3,
+              infraErrors: 0,
+              passAtK: 1,
+              passCaretK: 0,
+            },
+            {
+              caseId: '01-kafka-avro-sbt-holdout',
+              suite: 'regression',
+              passedTrials: 2,
+              validTrials: 3,
+              infraErrors: 0,
+              passAtK: 1,
+              passCaretK: 0,
+            },
+          ],
+        },
+        {
+          harness: 'agy',
+          harnessVersion: '1.6.1',
+          model: 'gemini-helium-medium',
+          trials: 3,
+          passAtK: 1,
+          passCaretK: 0.875,
+          baselinePassAtK: null,
+          baselineLabel: null,
+          infraErrors: 1,
+          durationMs: 267000,
+          tokenUsage: {
+            promptTokens: 180000,
+            completionTokens: 114804,
+            totalTokens: 294804,
+            cachedTokens: 5400000,
+          },
+          categoryCounts: { compile_error: 1, infra_error: 1 },
+          cases: [
+            {
+              caseId: '01-sbt-scala-http',
+              suite: 'smoke',
+              passedTrials: 3,
+              validTrials: 3,
+              infraErrors: 0,
+              passAtK: 1,
+              passCaretK: 1,
+            },
+            {
+              caseId: '06-extend-existing',
+              suite: 'smoke',
+              passedTrials: 2,
+              validTrials: 2,
+              infraErrors: 1,
+              passAtK: 1,
+              passCaretK: 1,
+            },
+          ],
+        },
+      ],
+    });
+
+    const json = JSON.stringify(report);
+    const md = renderPublicReportMarkdown(report);
+    for (const output of [json, md]) {
+      assert.doesNotMatch(output, /01-kafka-avro-sbt-holdout|holdout/i);
+    }
+
+    assert.equal(report.harnesses[0]?.tokenUsage?.cachedTokens, 195000);
+    assert.equal(report.harnesses[1]?.durationMs, 267000);
+    assert.ok(md.includes('11m 54s'));
+    assert.ok(md.includes('4m 27s'));
+    assert.ok(md.includes('in 42.0k / out 127.2k (cached 195.0k)'));
+    assert.ok(md.includes('in 180.0k / out 114.8k (cached 5.40M)'));
+    assert.ok(md.includes('`claude-code` (`2.1.40`)'));
+    assert.ok(md.includes('`agy` (`1.6.1`)'));
+    assert.ok(md.includes('## Per-Case Results'));
+    assert.ok(md.includes('| `smoke` | `01-sbt-scala-http` | 3/3 | 3/3 |'));
+    assert.ok(md.includes('| `smoke` | `06-extend-existing` | 1/3 | 2/2 (1 infra) |'));
+    assert.ok(md.includes('## Failure Breakdown'));
+    assert.ok(md.includes('| `claude-code` | `unrequested_edit` | 2 |'));
+    assert.ok(md.includes('| `agy` | `compile_error` | 1 |'));
+    assert.ok(md.includes('| `agy` | `infra_error` | 1 |'));
   });
 });

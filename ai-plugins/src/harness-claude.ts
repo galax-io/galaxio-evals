@@ -49,6 +49,7 @@ export function parseClaudeStream(stdout: string, stderr = ''): ParsedHarnessOut
   let promptTokens: number | undefined;
   let completionTokens: number | undefined;
   let totalTokens: number | undefined;
+  let cachedTokens: number | undefined;
   let resultError: string | undefined;
 
   for (const line of stdout.split(/\r?\n/)) {
@@ -93,12 +94,22 @@ export function parseClaudeStream(stdout: string, stderr = ''): ParsedHarnessOut
       }
       if (typeof event.usage === 'object' && event.usage !== null) {
         const usage = event.usage as Record<string, unknown>;
-        if (typeof usage.input_tokens === 'number') promptTokens = usage.input_tokens;
+        const rawInput = typeof usage.input_tokens === 'number' ? usage.input_tokens : undefined;
+        const cacheCreation =
+          typeof usage.cache_creation_input_tokens === 'number'
+            ? usage.cache_creation_input_tokens
+            : undefined;
+        if (rawInput !== undefined || cacheCreation !== undefined) {
+          promptTokens = (rawInput ?? 0) + (cacheCreation ?? 0);
+        }
+        if (typeof usage.cache_read_input_tokens === 'number') {
+          cachedTokens = usage.cache_read_input_tokens;
+        }
         if (typeof usage.output_tokens === 'number') completionTokens = usage.output_tokens;
-        if (typeof usage.total_tokens === 'number') {
-          totalTokens = usage.total_tokens;
-        } else if (promptTokens !== undefined || completionTokens !== undefined) {
+        if (promptTokens !== undefined || completionTokens !== undefined) {
           totalTokens = (promptTokens ?? 0) + (completionTokens ?? 0);
+        } else if (typeof usage.total_tokens === 'number') {
+          totalTokens = usage.total_tokens;
         }
       }
     }
@@ -119,6 +130,7 @@ export function parseClaudeStream(stdout: string, stderr = ''): ParsedHarnessOut
     ...(promptTokens !== undefined ? { promptTokens } : {}),
     ...(completionTokens !== undefined ? { completionTokens } : {}),
     ...(totalTokens !== undefined ? { totalTokens } : {}),
+    ...(cachedTokens !== undefined ? { cachedTokens } : {}),
   };
 
   return {

@@ -51,6 +51,8 @@ function fmtDelta(value: number | null): string {
  * Renders a concise Markdown report covering provenance, `pass@k`/`pass^k`, deltas, and all 7 failure categories.
  */
 export function renderMarkdownSummary(input: MarkdownSummaryInput): string {
+  const cachedSuffix =
+    input.tokenUsage.cachedTokens !== undefined ? `, cached=${input.tokenUsage.cachedTokens}` : '';
   const lines: string[] = [
     `# Eval Summary: \`${input.plugin}\` (${input.suite})`,
     '',
@@ -62,7 +64,7 @@ export function renderMarkdownSummary(input: MarkdownSummaryInput): string {
     `| model | \`${input.model}\` |`,
     `| trials | ${input.trials} |`,
     `| duration | ${input.durationMs} ms |`,
-    `| tokens | in=${input.tokenUsage.promptTokens ?? 0}, out=${input.tokenUsage.completionTokens ?? 0}, total=${input.tokenUsage.totalTokens ?? 0} |`,
+    `| tokens | in=${input.tokenUsage.promptTokens ?? 0}, out=${input.tokenUsage.completionTokens ?? 0}, total=${input.tokenUsage.totalTokens ?? 0}${cachedSuffix} |`,
     `| pass@k | ${fmtMetric(input.candidate.passAtK)}${input.comparison ? ` (${fmtDelta(input.comparison.passAtKDelta)})` : ''} |`,
     `| pass^k | ${fmtMetric(input.candidate.passCaretK)}${input.comparison ? ` (${fmtDelta(input.comparison.passCaretKDelta)})` : ''} |`,
     `| infra_error trials | ${input.candidate.totalInfraErrors} |`,

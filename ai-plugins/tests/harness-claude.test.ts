@@ -62,4 +62,26 @@ describe('harness-claude', () => {
     assert.ok(cmd.includes('--model'));
     assert.ok(cmd.includes('claude-sonnet-5-6'));
   });
+
+  it('counts cache_creation_input_tokens in promptTokens and separates cache_read_input_tokens into cachedTokens', () => {
+    const stream = JSON.stringify({
+      type: 'result',
+      subtype: 'success',
+      result: 'Done.',
+      usage: {
+        input_tokens: 18,
+        cache_creation_input_tokens: 42000,
+        cache_read_input_tokens: 195000,
+        output_tokens: 5100,
+      },
+    });
+
+    const parsed = parseClaudeStream(stream);
+    assert.deepEqual(parsed.tokenUsage, {
+      promptTokens: 42018,
+      completionTokens: 5100,
+      totalTokens: 47118,
+      cachedTokens: 195000,
+    });
+  });
 });

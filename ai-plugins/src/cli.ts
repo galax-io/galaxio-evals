@@ -13,8 +13,10 @@ import type {
   CommitStatusPayload,
   EvalCase,
   HarnessName,
+  PublicEvalCaseRow,
   PublicEvalHarnessRow,
   SuiteName,
+  TokenUsage,
   TrialExecution,
 } from './types.js';
 
@@ -408,6 +410,9 @@ async function runCli(argv: readonly string[]): Promise<number> {
   const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const suitesRootDir = join(rootDir, 'ai-plugins', 'suites');
   const publicLoaded = await loadSuiteCasesWithDirs(suitesRootDir, args.plugin, args.suite);
+  const publicCaseSuiteMap = new Map<string, SuiteName>(
+    publicLoaded.map((item) => [item.evalCase.id, item.evalCase.suite]),
+  );
   const allLoaded =
     args.extraSuitesDirs.length > 0
       ? await loadSuiteCasesWithDirs(suitesRootDir, args.plugin, args.suite, args.extraSuitesDirs)
@@ -579,14 +584,25 @@ async function runCli(argv: readonly string[]): Promise<number> {
       const comparison = hasAnyBaseline ? compareSuites(candidateAgg, baselineAgg) : undefined;
       const gate = hasAnyBaseline ? evaluateReleaseGate(candidateAgg, baselineAgg) : undefined;
 
-      const totalTokens = candidateTrials.reduce(
+      const hasCachedTokens = candidateTrials.some((t) => t.tokenUsage.cachedTokens !== undefined);
+      const totalTokens = candidateTrials.reduce<TokenUsage>(
         (acc, t) => ({
-          promptTokens: acc.promptTokens + (t.tokenUsage.promptTokens ?? 0),
-          completionTokens: acc.completionTokens + (t.tokenUsage.completionTokens ?? 0),
-          totalTokens: acc.totalTokens + (t.tokenUsage.totalTokens ?? 0),
+          promptTokens: (acc.promptTokens ?? 0) + (t.tokenUsage.promptTokens ?? 0),
+          completionTokens: (acc.completionTokens ?? 0) + (t.tokenUsage.completionTokens ?? 0),
+          totalTokens: (acc.totalTokens ?? 0) + (t.tokenUsage.totalTokens ?? 0),
+          ...(hasCachedTokens
+            ? { cachedTokens: (acc.cachedTokens ?? 0) + (t.tokenUsage.cachedTokens ?? 0) }
+            : {}),
         }),
-        { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        {
+          promptTokens: 0,
+          completionTokens: 0,
+          totalTokens: 0,
+          ...(hasCachedTokens ? { cachedTokens: 0 } : {}),
+        },
       );
+
+      const harnessVersion = candidateTrials[0]?.harnessVersion ?? 'unknown';
 
       const summary = renderMarkdownSummary({
         plugin: args.plugin,
@@ -595,7 +611,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
         sha: candidateSha,
         baselineRef: args.baseline,
         harness,
-        harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
+        harnessVersion,
         model: harnessModel,
         trials: args.trials,
         durationMs,
@@ -621,7 +637,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
         sha: candidateSha,
         baselineRef: args.baseline,
         harness,
-        harnessVersion: candidateTrials[0]?.harnessVersion ?? 'unknown',
+        harnessVersion,
         model: harnessModel,
         trials: args.trials,
         durationMs,
@@ -632,8 +648,24 @@ async function runCli(argv: readonly string[]): Promise<number> {
         categoryCounts: candidateAgg.categoryCounts,
       });
 
+      const publicCaseRows: PublicEvalCaseRow[] = [];
+      for (const c of candidateAgg.cases) {
+        const caseSuite = publicCaseSuiteMap.get(c.caseId);
+        if (caseSuite === undefined) continue;
+        publicCaseRows.push({
+          caseId: c.caseId,
+          suite: caseSuite,
+          passedTrials: c.passedTrials,
+          validTrials: c.validTrials,
+          infraErrors: c.infraErrors,
+          passAtK: c.passAtK,
+          passCaretK: c.passCaretK,
+        });
+      }
+
       publicRows.push({
         harness,
+        harnessVersion,
         model: harnessModel,
         trials: args.trials,
         passAtK: candidateAgg.passAtK,
@@ -641,6 +673,10 @@ async function runCli(argv: readonly string[]): Promise<number> {
         baselinePassAtK: hasAnyBaseline ? baselineAgg.passAtK : null,
         baselineLabel: hasAnyBaseline ? args.baseline : null,
         infraErrors: candidateAgg.totalInfraErrors,
+        durationMs,
+        tokenUsage: totalTokens,
+        categoryCounts: candidateAgg.categoryCounts,
+        cases: publicCaseRows,
       });
 
       if (gate !== undefined) {
