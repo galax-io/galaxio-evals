@@ -3,6 +3,7 @@ name: format
 # The jobs of lefthook.yml, the pre-commit hook, on every file: a commit made without the hook is caught here.
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 

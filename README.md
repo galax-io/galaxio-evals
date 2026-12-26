@@ -6,7 +6,7 @@
 
 Public behavioral evals, benchmarks, Docker/Promptfoo runner, and badge reports for Galaxio open-source tools (starting with [`galax-io/ai-plugins`](https://github.com/galax-io/ai-plugins)).
 
-Public evals run in this repository via [`.github/workflows/eval-ai-plugins.yml`](.github/workflows/eval-ai-plugins.yml) (`ubuntu-latest`, publishing sanitized reports with built-in `GITHUB_TOKEN`). Private holdout suites and evals for private repositories live separately in `galax-io/galaxio-sdlc-evals`.
+Public evals run in this repository via [`.github/workflows/eval-ai-plugins.yml`](.github/workflows/eval-ai-plugins.yml) (`ubuntu-latest`, proposing sanitized reports as a pull request with built-in `GITHUB_TOKEN`; the badge changes when it is merged). Private holdout suites and evals for private repositories live separately in `galax-io/galaxio-sdlc-evals`.
 
 ## Public Benchmarks
 
