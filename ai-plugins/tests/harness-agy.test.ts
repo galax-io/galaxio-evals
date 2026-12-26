@@ -142,4 +142,28 @@ describe('harness-agy', () => {
     assert.ok(settingsIdx > 0);
     assert.equal(geminiCmd[settingsIdx + 1], '{"modelProvider":"gemini"}');
   });
+
+  it('separates cache_read_tokens into cachedTokens and excludes them from promptTokens and totalTokens', () => {
+    const stream = JSON.stringify({
+      event: 'result',
+      result: {
+        status: 'SUCCESS',
+        response: 'Done.',
+        usage: {
+          input_tokens: 4500,
+          cache_read_tokens: 210000,
+          output_tokens: 1200,
+          total_tokens: 215700,
+        },
+      },
+    });
+
+    const parsed = parseAgyStream(stream);
+    assert.deepEqual(parsed.tokenUsage, {
+      promptTokens: 4500,
+      completionTokens: 1200,
+      totalTokens: 5700,
+      cachedTokens: 210000,
+    });
+  });
 });

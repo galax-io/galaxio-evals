@@ -44,6 +44,7 @@ export function parseAgyStream(stdout: string, stderr = ''): ParsedHarnessOutput
   let promptTokens: number | undefined;
   let completionTokens: number | undefined;
   let totalTokens: number | undefined;
+  let cachedTokens: number | undefined;
   let resultError: string | undefined;
   let deniedAuth = false;
 
@@ -112,14 +113,13 @@ export function parseAgyStream(stdout: string, stderr = ''): ParsedHarnessOutput
       }
       if (typeof res.usage === 'object' && res.usage !== null) {
         const usage = res.usage as Record<string, unknown>;
-        const inputTokens = typeof usage.input_tokens === 'number' ? usage.input_tokens : undefined;
-        const cacheReadTokens = typeof usage.cache_read_tokens === 'number' ? usage.cache_read_tokens : 0;
-        if (inputTokens !== undefined) promptTokens = inputTokens + cacheReadTokens;
+        if (typeof usage.input_tokens === 'number') promptTokens = usage.input_tokens;
+        if (typeof usage.cache_read_tokens === 'number') cachedTokens = usage.cache_read_tokens;
         if (typeof usage.output_tokens === 'number') completionTokens = usage.output_tokens;
-        if (typeof usage.total_tokens === 'number') {
-          totalTokens = Math.max(usage.total_tokens, (promptTokens ?? 0) + (completionTokens ?? 0));
-        } else if (promptTokens !== undefined || completionTokens !== undefined) {
+        if (promptTokens !== undefined || completionTokens !== undefined) {
           totalTokens = (promptTokens ?? 0) + (completionTokens ?? 0);
+        } else if (typeof usage.total_tokens === 'number') {
+          totalTokens = usage.total_tokens;
         }
       }
     }
@@ -136,6 +136,7 @@ export function parseAgyStream(stdout: string, stderr = ''): ParsedHarnessOutput
     ...(promptTokens !== undefined ? { promptTokens } : {}),
     ...(completionTokens !== undefined ? { completionTokens } : {}),
     ...(totalTokens !== undefined ? { totalTokens } : {}),
+    ...(cachedTokens !== undefined ? { cachedTokens } : {}),
   };
 
   return {

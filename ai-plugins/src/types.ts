@@ -51,6 +51,7 @@ export interface TokenUsage {
   readonly promptTokens?: number;
   readonly completionTokens?: number;
   readonly totalTokens?: number;
+  readonly cachedTokens?: number;
 }
 
 /** Result of an individual deterministic check inside a case grader. */
@@ -183,9 +184,21 @@ export interface CommitStatusPayload {
   readonly description: string;
 }
 
+/** One sanitized per-case result row in a public benchmark report. */
+export interface PublicEvalCaseRow {
+  readonly caseId: string;
+  readonly suite: SuiteName;
+  readonly passedTrials: number;
+  readonly validTrials: number;
+  readonly infraErrors: number;
+  readonly passAtK: number | null;
+  readonly passCaretK: number | null;
+}
+
 /** One sanitized harness row in a public benchmark report. */
 export interface PublicEvalHarnessRow {
   readonly harness: HarnessName;
+  readonly harnessVersion?: string;
   readonly model: string;
   readonly trials: number;
   readonly passAtK: number | null;
@@ -193,6 +206,10 @@ export interface PublicEvalHarnessRow {
   readonly baselinePassAtK: number | null;
   readonly baselineLabel: string | null;
   readonly infraErrors: number;
+  readonly durationMs?: number;
+  readonly tokenUsage?: TokenUsage;
+  readonly categoryCounts?: Readonly<Partial<Record<FailureCategory, number>>>;
+  readonly cases?: readonly PublicEvalCaseRow[];
 }
 
 /** Sanitized JSON artifact backing shields.io dynamic badges and public README tables. */
