@@ -18,9 +18,13 @@ export async function grade({ workspaceDir }) {
     },
     {
       name: 'gatling-3.13-pinned',
-      pass: buildGradle !== null && /gatlingVersion\s*=\s*"3\.13\./.test(buildGradle),
+      pass:
+        buildGradle !== null &&
+        (/gatlingVersion\s*=\s*"3\.13\./.test(buildGradle) ||
+          (!/gatlingVersion\s*=/.test(buildGradle) &&
+            /id\("io\.gatling\.gradle"\)\s+version\s+"3\.13\./.test(buildGradle))),
       category: 'compile_error',
-      detail: 'build.gradle.kts must pin gatlingVersion on 3.13.x',
+      detail: 'build.gradle.kts must pin gatlingVersion or io.gatling.gradle on 3.13.x',
     },
   ];
   const failed = checks.find((c) => !c.pass);

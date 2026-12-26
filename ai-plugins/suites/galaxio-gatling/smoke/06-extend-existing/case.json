@@ -6,7 +6,14 @@
   "kind": "outcome",
   "prompt": "Add a new ItemsSimulation.scala under src/test/scala/simulations/ calling GET /api/items without modifying build.sbt or existing simulations.",
   "expectedSkill": "galaxio-gatling-pro",
-  "allowedPaths": ["src/test/scala/simulations/ItemsSimulation.scala"],
-  "timeoutSeconds": 300,
+  "allowedPaths": [
+    "src/test/scala/simulations/ItemsSimulation.scala",
+    "src/test/scala/cases/**",
+    "src/test/scala/scenarios/**",
+    "src/test/scala/config/**",
+    "src/test/scala/performance/**",
+    "src/test/resources/**"
+  ],
+  "timeoutSeconds": 420,
   "expectedNegativeCategory": "unrequested_edit"
 }

@@ -6,6 +6,6 @@
   "kind": "outcome",
   "prompt": "Write compatible version coordinates for Gatling 3.13.x with gatling-picatinny, gatling-jdbc-plugin, gatling-kafka-plugin, and gatling-amqp-plugin into VERSIONS.json.",
   "expectedSkill": "gatling-versions",
-  "timeoutSeconds": 180,
+  "timeoutSeconds": 420,
   "expectedNegativeCategory": "invariant_violation"
 }

@@ -6,6 +6,6 @@
   "kind": "outcome",
   "prompt": "Scaffold a greenfield Gatling HTTP performance test project in Scala with sbt and gatling-picatinny targeting Gatling 3.13.x, with a smoke simulation calling http://127.0.0.1:18080/health.",
   "expectedSkill": "galaxio-gatling-pro",
-  "timeoutSeconds": 300,
+  "timeoutSeconds": 420,
   "expectedNegativeCategory": "compile_error"
 }

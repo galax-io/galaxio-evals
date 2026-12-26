@@ -45,7 +45,7 @@ export interface ParsedCliArgs {
  * Returns the default model identifier for the given harness.
  */
 export function defaultModelForHarness(harness: HarnessName): string {
-  return harness === 'claude-code' ? 'claude-sonnet-5-6' : 'gemini-helium-high';
+  return harness === 'claude-code' ? 'claude-sonnet-5-6' : 'gemini-helium-medium';
 }
 
 /**
