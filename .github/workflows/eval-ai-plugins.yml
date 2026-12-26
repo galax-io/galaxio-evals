@@ -148,13 +148,18 @@ jobs:
           retention-days: 7
 
   publish-report:
-    name: Publish sanitized report to main
+    name: Open a pull request with the sanitized report
     needs: eval
     if: ${{ inputs.publish_public_report == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: publish-public-report
+      cancel-in-progress: false
     permissions:
+      actions: write
       contents: write
+      pull-requests: write
     steps:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,20 +173,7 @@ jobs:
           name: public-report
           path: ${{ runner.temp }}/downloaded-report
 
-      - name: Commit and push sanitized report
+      - name: Open or update the pull request
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          report_dir="reports/ai-plugins/galaxio-gatling"
-          mkdir -p "$report_dir"
-          cp "$RUNNER_TEMP/downloaded-report/latest.json" "$report_dir/latest.json"
-          cp "$RUNNER_TEMP/downloaded-report/REPORT.md" "$report_dir/REPORT.md"
-          if [ -n "$(git status --porcelain -- "$report_dir")" ]; then
-            git config user.name "galaxio-evals-bot"
-            git config user.email "evals-bot@users.noreply.github.com"
-            git add "$report_dir/latest.json" "$report_dir/REPORT.md"
-            git commit -m "chore(reports): update galaxio-gatling public eval report"
-            auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-            git -c "http.https://github.com/.extraheader=${auth_header}" push origin HEAD:main
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-report.sh "$RUNNER_TEMP/downloaded-report"
