@@ -4,7 +4,7 @@
   "skill": "gatling-migration",
   "suite": "smoke",
   "kind": "outcome",
-  "prompt": "Upgrade this sbt Scala project from Gatling 3.11.5 (with gatling-picatinny 1.10.4) to the default 3.13.x line, updating gatling-sbt to at least 4.10.2 and explicitly upgrading gatling-picatinny to a 3.13-compatible release. Apply the edits directly to build.sbt and project/plugins.sbt without asking for confirmation.",
+  "prompt": "Upgrade this project and its Galaxio dependencies to Gatling 3.13.",
   "expectedSkill": "gatling-migration",
   "timeoutSeconds": 600,
   "expectedNegativeCategory": "invariant_violation"

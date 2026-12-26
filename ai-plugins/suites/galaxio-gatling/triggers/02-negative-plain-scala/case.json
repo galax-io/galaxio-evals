@@ -4,7 +4,7 @@
   "skill": "galaxio-gatling-pro",
   "suite": "triggers",
   "kind": "trigger_negative",
-  "prompt": "Write a pure Scala function that parses ISO-8601 dates and add a ScalaTest unit test. No load testing is needed.",
+  "prompt": "Write a pure Scala function that parses ISO-8601 dates and add a ScalaTest unit test.",
   "expectedSkill": "galaxio-gatling-pro",
   "timeoutSeconds": 240,
   "expectedNegativeCategory": "false_trigger"
