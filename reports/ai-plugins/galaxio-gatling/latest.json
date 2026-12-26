@@ -4,7 +4,7 @@
   "pluginVersion": null,
   "ref": "main",
   "sha": "5a50ecdd1fd963160c76f9465ad927461a1600e4",
-  "updatedAt": "2026-12-26T04:21:36.968Z",
+  "updatedAt": "2026-12-26T05:29:01.070Z",
   "status": "measured",
   "publicCasesCount": 8,
   "harnesses": [
@@ -13,7 +13,7 @@
       "model": "claude-sonnet-5-6",
       "trials": 3,
       "passAtK": 1,
-      "passCaretK": 1,
+      "passCaretK": 0.875,
       "baselinePassAtK": null,
       "baselineLabel": null,
       "infraErrors": 0
@@ -23,7 +23,7 @@
       "model": "gemini-helium-medium",
       "trials": 3,
       "passAtK": 1,
-      "passCaretK": 1,
+      "passCaretK": 0.875,
       "baselinePassAtK": null,
       "baselineLabel": null,
       "infraErrors": 0
@@ -31,7 +31,7 @@
   ],
   "summary": {
     "passAtKPercent": 100,
-    "passCaretKPercent": 100,
+    "passCaretKPercent": 88,
     "noPluginPassAtKPercent": null,
     "deltaVsNoPluginPp": null
   },
