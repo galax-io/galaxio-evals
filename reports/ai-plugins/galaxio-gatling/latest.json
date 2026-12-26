@@ -4,29 +4,199 @@
   "pluginVersion": null,
   "ref": "main",
   "sha": "5a50ecdd1fd963160c76f9465ad927461a1600e4",
-  "updatedAt": "2026-12-26T05:29:01.070Z",
+  "updatedAt": "2026-12-26T06:33:29.284Z",
   "status": "measured",
   "publicCasesCount": 8,
   "harnesses": [
     {
       "harness": "claude-code",
+      "harnessVersion": "unknown",
       "model": "claude-sonnet-5-6",
       "trials": 3,
       "passAtK": 1,
       "passCaretK": 0.875,
       "baselinePassAtK": null,
       "baselineLabel": null,
-      "infraErrors": 0
+      "infraErrors": 0,
+      "durationMs": 677660,
+      "tokenUsage": {
+        "promptTokens": 573372,
+        "completionTokens": 128008,
+        "totalTokens": 701380,
+        "cachedTokens": 6011901
+      },
+      "categoryCounts": {
+        "unrequested_edit": 1
+      },
+      "cases": [
+        {
+          "caseId": "01-positive-gatling",
+          "suite": "triggers",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "01-sbt-scala-picatinny",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "02-gradle-kotlin",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "02-negative-plain-scala",
+          "suite": "triggers",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "03-maven-java-jdbc",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "04-gatling-migration",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "05-gatling-versions",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "06-extend-existing",
+          "suite": "smoke",
+          "passedTrials": 2,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 0
+        }
+      ]
     },
     {
       "harness": "agy",
+      "harnessVersion": "unknown",
       "model": "gemini-helium-medium",
       "trials": 3,
       "passAtK": 1,
       "passCaretK": 0.875,
       "baselinePassAtK": null,
       "baselineLabel": null,
-      "infraErrors": 0
+      "infraErrors": 0,
+      "durationMs": 339427,
+      "tokenUsage": {
+        "promptTokens": 990424,
+        "completionTokens": 116766,
+        "totalTokens": 1107190,
+        "cachedTokens": 4591374
+      },
+      "categoryCounts": {
+        "unrequested_edit": 1
+      },
+      "cases": [
+        {
+          "caseId": "01-positive-gatling",
+          "suite": "triggers",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "01-sbt-scala-picatinny",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "02-gradle-kotlin",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "02-negative-plain-scala",
+          "suite": "triggers",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "03-maven-java-jdbc",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "04-gatling-migration",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "05-gatling-versions",
+          "suite": "smoke",
+          "passedTrials": 3,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 1
+        },
+        {
+          "caseId": "06-extend-existing",
+          "suite": "smoke",
+          "passedTrials": 2,
+          "validTrials": 3,
+          "infraErrors": 0,
+          "passAtK": 1,
+          "passCaretK": 0
+        }
+      ]
     }
   ],
   "summary": {
