@@ -25,6 +25,7 @@ if [ -f "$wf" ]; then
   check "triggers on schedule" grep -qE '^\s*schedule:' "$wf"
   check "has publish_status input defaulting to false" bash -c "grep -A6 'publish_status:' '$wf' | grep -q 'default: false'"
   check "has publish_public_report input defaulting to false" bash -c "grep -A6 'publish_public_report:' '$wf' | grep -q 'default: false'"
+  check "requires trials >= 3 when publishing public report" bash -c "grep -q 'EVAL_PUBLISH_PUBLIC_REPORT' '$wf' && grep -q -- '-lt 3' '$wf'"
   check "runs on ubuntu-latest" grep -q 'runs-on: ubuntu-latest' "$wf"
   check "builds eval Docker image for linux/amd64" grep -q -- 'docker build --platform linux/amd64 -t galaxio-ai-plugins-eval:latest ai-plugins/docker' "$wf"
   check "wires CLAUDE_CODE_OAUTH_TOKEN secret" grep -q 'secrets.CLAUDE_CODE_OAUTH_TOKEN' "$wf"

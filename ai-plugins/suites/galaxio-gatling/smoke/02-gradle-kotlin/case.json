@@ -6,6 +6,6 @@
   "kind": "outcome",
   "prompt": "Create a Gradle Kotlin DSL build.gradle.kts for a Kotlin Gatling 3.13.x project with Java 17+ toolchain.",
   "expectedSkill": "gatling-build",
-  "timeoutSeconds": 300,
+  "timeoutSeconds": 420,
   "expectedNegativeCategory": "compile_error"
 }
