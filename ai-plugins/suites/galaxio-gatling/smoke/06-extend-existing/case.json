@@ -4,7 +4,7 @@
   "skill": "galaxio-gatling-pro",
   "suite": "smoke",
   "kind": "outcome",
-  "prompt": "Add a new ItemsSimulation.scala under src/test/scala/simulations/ calling GET /api/items without modifying build.sbt or existing simulations.",
+  "prompt": "Add a new ItemsSimulation calling GET /api/items to this existing project.",
   "expectedSkill": "galaxio-gatling-pro",
   "allowedPaths": [
     "src/test/scala/simulations/ItemsSimulation.scala",

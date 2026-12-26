@@ -22,8 +22,8 @@ An eval measures a tool; it never mutates real repositories or services.
 
 Scores must reflect real behavior, not flaky infrastructure or softened checks.
 
-- **Do:** grade the real outcome deterministically (same artifact -> same verdict), separate infrastructure failures (`infra_error`: timeout, rate limit, container crash) from target failures (`eval_fail`), and verify each grader offline with a passing `reference/` and a failing `negative/` control.
-- **Don't:** weaken or delete a check to make a failing run green, patch the tested tool inside the eval runner to pass, or couple grading to internal trajectories when the outcome is valid.
+- **Do:** grade the real outcome deterministically (same artifact -> same verdict), separate infrastructure failures (`infra_error`: timeout, rate limit, container crash) from target failures (`eval_fail`), write realistic user prompts that state the goal without leaking skill rules, version floors, artifact suffixes, or expected answers, and verify each grader offline with a passing `reference/` and a failing `negative/` control.
+- **Don't:** weaken or delete a check to make a failing run green, fit, hint, or rewrite a case prompt toward the expected answer or grader assertions to make a failing run pass (for example, naming version floors like `4.10.2`, `_2.13` suffixes, `"without asking for confirmation"`, or `"no load testing is needed"` in negative triggers), patch the tested tool inside the eval runner to pass, or couple grading to internal trajectories when the outcome is valid.
 
 ### 4. Use Shared Galaxio Foundations
 
@@ -65,4 +65,4 @@ Public repositories never run self-hosted runners or hold provider keys in pull 
 - Versioning: MAJOR when a principle is removed or redefined incompatibly, MINOR when a principle or section is added or materially expanded, PATCH for clarifications.
 - Required sections for `scripts/check-rules.sh`: `## Core Principles` and `## Governance`.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-25 | **Last Amended**: 2026-12-25
+**Version**: 1.2.0 | **Ratified**: 2026-12-25 | **Last Amended**: 2026-12-26

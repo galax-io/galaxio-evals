@@ -4,7 +4,7 @@
   "skill": "gatling-build",
   "suite": "smoke",
   "kind": "outcome",
-  "prompt": "Create a Gradle Kotlin DSL build.gradle.kts for a Kotlin Gatling 3.13.x project with Java 17+ toolchain.",
+  "prompt": "Create a Gradle Kotlin DSL build.gradle.kts for a Kotlin Gatling 3.13 project.",
   "expectedSkill": "gatling-build",
   "timeoutSeconds": 420,
   "expectedNegativeCategory": "compile_error"
