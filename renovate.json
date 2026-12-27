@@ -1,0 +1,68 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": [
+    "custom.regex"
+  ],
+  "semanticCommitType": "chore",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "ai-plugins/docker/Dockerfile"
+      ],
+      "matchStrings": [
+        "ARG GALAXIO_CLI_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "galax-io/galaxio-cli",
+      "packageNameTemplate": "https://github.com/galax-io/galaxio-cli",
+      "datasourceTemplate": "git-tags",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "ai-plugins/docker/Dockerfile",
+        "ai-plugins/docker/warmup.sh"
+      ],
+      "matchStrings": [
+        "TEMPLATES_GATLING_REF(?:=|:-)(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "galax-io/templates-gatling",
+      "packageNameTemplate": "https://github.com/galax-io/templates-gatling",
+      "datasourceTemplate": "git-tags",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "ai-plugins/docker/Dockerfile",
+        "ai-plugins/docker/warmup.sh"
+      ],
+      "matchStrings": [
+        "ARG DOCKER_IMAGES_VERSION=(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "galax-io/docker-images",
+      "packageNameTemplate": "https://github.com/galax-io/docker-images",
+      "datasourceTemplate": "git-tags",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The checksum of the release.",
+      "matchPackageNames": [
+        "https://github.com/galax-io/galaxio-cli"
+      ],
+      "postUpgradeTasks": {
+        "commands": [
+          "bash scripts/update-pins.sh"
+        ],
+        "fileFilters": [
+          "ai-plugins/docker/Dockerfile"
+        ],
+        "executionMode": "branch"
+      }
+    }
+  ]
+}
