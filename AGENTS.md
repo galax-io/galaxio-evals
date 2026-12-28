@@ -24,7 +24,7 @@ TypeScript (Node 22), `pnpm`, `node:test`, `Promptfoo`, Docker, bash.
 ## Structure
 
 - `ai-plugins/src/` — eval runner, Promptfoo Docker provider, harness parsers, graders, metrics, public report & badge generator, CLI
-- `ai-plugins/docker/` — `Dockerfile` (based on `galaxioteam/base-jdk`) and `warmup.sh` (`galaxio template init`)
+- `ai-plugins/docker/` — `Dockerfile` (based on `galaxioteam/gatling-sbt-builder`) and `warmup.sh` (`galaxio template init`)
 - `ai-plugins/suites/` — public benchmark suites (`smoke/`, `triggers/`, `regression/`) with `reference/` and `negative/` controls
 - `ai-plugins/tests/` — offline `node:test` unit and acceptance suites
 - `reports/` — sanitized public JSON + Markdown reports backing README badges

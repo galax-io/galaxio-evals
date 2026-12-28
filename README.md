@@ -25,7 +25,7 @@ Public evals run in this repository via [`.github/workflows/eval-ai-plugins.yml`
 - **Outcome-first grading:** deterministic `grade.mjs` checks verify the final artifact; trajectory data (activated skills, read references) is telemetry for outcome cases and directly graded for `triggers/` cases.
 - **Self-checked graders:** every case ships a passing `reference/` and failing `negative/` control verified offline via `pnpm test`.
 - **Reliability & honest failures:** `--trials N` reports both `pass@k` (at least one valid trial passed) and `pass^k` (every valid trial passed). Infrastructure errors (`infra_error`: timeouts, HTTP 429, container crashes) are excluded from the denominator and never counted as `eval_fail`.
-- **Isolated Docker sandbox:** `ai-plugins/docker/Dockerfile` builds on `galaxioteam/base-jdk` with checksum-verified `claude`, `agy`, and `galaxio-cli` binaries and warms JVM caches using `galaxio template init` against `galax-io/templates-gatling` (`ai-plugins/docker/warmup.sh`). Hidden checks are never mounted into the container.
+- **Isolated Docker sandbox:** `ai-plugins/docker/Dockerfile` builds on `galaxioteam/gatling-sbt-builder` with Maven, Gradle and checksum-verified `claude`, `agy`, and `galaxio-cli` binaries and warms JVM caches using `galaxio template init` against `galax-io/templates-gatling` (`ai-plugins/docker/warmup.sh`). Hidden checks are never mounted into the container.
 
 ## Local Development
 

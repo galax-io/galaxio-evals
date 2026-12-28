@@ -8,7 +8,7 @@ metadata:
     galaxio.io/uses.ai-plugins: "eval-target: evaluates published plugins read-only by ref/SHA"
     galaxio.io/uses.templates-gatling: "warmup: renders gatling templates via galaxio template init during Docker build"
     galaxio.io/uses.galaxio-cli: "warmup: scaffolds templates inside the eval Docker image"
-    galaxio.io/uses.docker-images: "base-image: builds on galaxioteam/base-jdk and Gatling builder caches"
+    galaxio.io/uses.docker-images: "base-image: builds on galaxioteam/gatling-sbt-builder, with Maven and Gradle of their builder images"
     galaxio.io/uses.demo-repository: "process: the versions of the images and of the reference library come from its commit with a green canary"
     galaxio.io/uses.spec-kit-galaxio-bootstrap: "process: created from the template, takes process updates via copier update"
 spec:

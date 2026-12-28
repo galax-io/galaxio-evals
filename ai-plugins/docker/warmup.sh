@@ -66,6 +66,6 @@ galaxio template init gatling/kotlin-gradle \
   --values "${values_file}"
 (cd "${work}/kotlin-gradle" && ./gradlew --no-daemon gatlingClasses)
 
-find "${HOME}/.sbt" "${HOME}/.cache" -name "*.lock" -type f -delete 2>/dev/null || true
+find "${HOME}/.sbt/" "${HOME}/.cache/" -name "*.lock" -type f -delete 2>/dev/null || true
 find "${HOME}/.m2" -name "*.lastUpdated" -type f -delete 2>/dev/null || true
 rm -rf "${HOME}/.gradle/daemon"
