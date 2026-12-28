@@ -35,16 +35,28 @@
     },
     {
       "customType": "regex",
+      "description": "The images demo-repository has checked.",
       "managerFilePatterns": [
-        "ai-plugins/docker/Dockerfile",
-        "ai-plugins/docker/warmup.sh"
+        "ai-plugins/docker/Dockerfile"
       ],
       "matchStrings": [
-        "ARG DOCKER_IMAGES_VERSION=(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+        "ARG DOCKER_IMAGES_VERSION=v(?<currentValue>\\d+\\.\\d+\\.\\d+)"
       ],
       "depNameTemplate": "galax-io/docker-images",
-      "packageNameTemplate": "https://github.com/galax-io/docker-images",
-      "datasourceTemplate": "git-tags",
+      "datasourceTemplate": "custom.demo-docker-images",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "The library of the reference solution, as demo-repository has checked it.",
+      "managerFilePatterns": [
+        "ai-plugins/suites/galaxio-gatling/smoke/01-sbt-scala-picatinny/reference/build.sbt"
+      ],
+      "matchStrings": [
+        "\"gatling-picatinny\" % \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "org.galaxio:gatling-picatinny",
+      "datasourceTemplate": "custom.demo-gatling-picatinny",
       "versioningTemplate": "semver"
     }
   ],

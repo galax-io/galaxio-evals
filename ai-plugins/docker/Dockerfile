@@ -1,8 +1,9 @@
-# Builds the public Galaxio eval sandbox image on top of galaxioteam/base-jdk
+# Builds the public Galaxio eval sandbox image on top of galaxioteam/gatling-sbt-builder,
+# which brings the JDK, sbt, Scala and git; Maven and Gradle come from their builder images,
 # with checksum-verified claude, agy, and galaxio-cli binaries and cache warmup
 # via `galaxio template init` against galax-io/templates-gatling.
 # On arm64 hosts build with: docker build --platform linux/amd64 ...
-# because galaxioteam/base-jdk and gatling-*-builder images are published for linux/amd64.
+# because the harness binaries and the Maven and Gradle builder images are for linux/amd64.
 ARG DOCKER_IMAGES_VERSION=v0.11.0
 ARG JAVA_VERSION=21
 ARG TEMPLATES_GATLING_REF=v0.16.10
@@ -13,7 +14,6 @@ ARG AGY_X64_SHA512=30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e279696
 ARG GALAXIO_CLI_VERSION=0.24.0
 ARG GALAXIO_CLI_SHA256=36800eafbb3e7a7a284a20c733e73d4ffc594d17f079e17e6b7e93a416aad87e
 
-FROM galaxioteam/gatling-sbt-builder:${JAVA_VERSION}-${DOCKER_IMAGES_VERSION} AS sbt-builder
 FROM galaxioteam/gatling-maven-builder:${JAVA_VERSION}-${DOCKER_IMAGES_VERSION} AS maven-builder
 FROM galaxioteam/gatling-gradle-builder:${JAVA_VERSION}-${DOCKER_IMAGES_VERSION} AS gradle-builder
 FROM node:22-bookworm-slim AS node-runtime
@@ -56,7 +56,7 @@ RUN mkdir -p /out \
     && install -D -m 0755 /tmp/galaxio /out/galaxio \
     && rm -rf /tmp/claude.tgz /tmp/package /tmp/agy.tgz /tmp/antigravity /tmp/galaxio.tgz /tmp/galaxio
 
-FROM galaxioteam/base-jdk:${JAVA_VERSION}-${DOCKER_IMAGES_VERSION}
+FROM galaxioteam/gatling-sbt-builder:${JAVA_VERSION}-${DOCKER_IMAGES_VERSION}
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
 ARG TEMPLATES_GATLING_REF
@@ -64,22 +64,17 @@ ARG TEMPLATES_GATLING_REF
 USER root
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git libstdc++6 \
+    && apt-get install -y --no-install-recommends libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=harness-fetch /out/claude /usr/local/bin/claude
 COPY --from=harness-fetch /out/agy /usr/local/bin/agy
 COPY --from=harness-fetch /out/galaxio /usr/local/bin/galaxio
 
-COPY --from=sbt-builder /usr/share/sbt /usr/share/sbt
-COPY --from=sbt-builder /usr/local/bin/sbt /usr/local/bin/sbt
-COPY --from=sbt-builder /usr/share/scala /usr/share/scala
 COPY --from=maven-builder /usr/share/maven /usr/share/maven
 COPY --from=gradle-builder /opt/gradle /opt/gradle
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 
-COPY --from=sbt-builder --chown=65532:65532 /home/nonroot/.sbt/ /home/nonroot/.sbt/
-COPY --from=sbt-builder --chown=65532:65532 /home/nonroot/.cache/ /home/nonroot/.cache/
 COPY --from=maven-builder --chown=65532:65532 /home/nonroot/.m2/ /home/nonroot/.m2/
 COPY --from=gradle-builder --chown=65532:65532 /home/nonroot/.gradle/ /home/nonroot/.gradle/
 
@@ -88,22 +83,13 @@ COPY --chmod=0755 --chown=65532:65532 warmup.sh /tmp/warmup.sh
 RUN mkdir -p /workspace /home/nonroot/.gemini/antigravity-cli /home/nonroot/.agents \
     && chown -R 65532:65532 /workspace /home/nonroot/.gemini /home/nonroot/.agents
 
-ENV HOME=/home/nonroot \
-    LANG=C.UTF-8 \
-    LC_ALL=C.UTF-8 \
-    TZ=UTC \
-    JAVA_HOME=/opt/java/openjdk \
-    SCALA_HOME=/usr/share/scala \
-    SBT_HOME=/home/nonroot/.sbt \
-    COURSIER_CACHE=/home/nonroot/.cache/coursier/v1 \
-    MAVEN_HOME=/usr/share/maven \
+ENV MAVEN_HOME=/usr/share/maven \
     MAVEN_CONFIG=/home/nonroot/.m2 \
+    MAVEN_OPTS="-Djava.awt.headless=true -Dfile.encoding=UTF-8" \
     GRADLE_HOME=/opt/gradle \
     GRADLE_USER_HOME=/home/nonroot/.gradle \
-    SBT_OPTS="-Dsbt.ci=true -Dfile.encoding=UTF-8 -Dsbt.boot.directory=/home/nonroot/.sbt/boot -Dsbt.global.base=/home/nonroot/.sbt -Dcoursier.cache=/home/nonroot/.cache/coursier/v1" \
-    MAVEN_OPTS="-Djava.awt.headless=true -Dfile.encoding=UTF-8" \
     GRADLE_OPTS="-Djava.awt.headless=true -Dfile.encoding=UTF-8" \
-    PATH="/opt/java/openjdk/bin:/usr/share/scala/bin:/usr/share/maven/bin:/opt/gradle/bin:/usr/local/bin:/usr/bin:/bin"
+    PATH="/usr/share/maven/bin:/opt/gradle/bin:${PATH}"
 
 USER nonroot:nonroot
 

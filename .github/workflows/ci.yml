@@ -45,3 +45,32 @@ jobs:
             bash "$t" || rc=1
           done
           [ "$rc" = 0 ]
+
+  image:
+    name: Eval image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: See whether the files of the image changed
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- ai-plugins/docker; then
+            echo "changed=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the image
+        if: steps.scope.outputs.changed == 'true'
+        run: docker build --platform linux/amd64 -t galaxio-ai-plugins-eval:ci ai-plugins/docker
+
+      - name: See that its tools start
+        if: steps.scope.outputs.changed == 'true'
+        run: docker run --rm --entrypoint bash galaxio-ai-plugins-eval:ci -c 'galaxio version && sbt --script-version && mvn --version && gradle --version'
