@@ -73,6 +73,7 @@ COPY --from=harness-fetch /out/galaxio /usr/local/bin/galaxio
 
 COPY --from=sbt-builder /usr/share/sbt /usr/share/sbt
 COPY --from=sbt-builder /usr/local/bin/sbt /usr/local/bin/sbt
+COPY --from=sbt-builder /usr/local/libexec/sbt /usr/local/libexec/sbt
 COPY --from=sbt-builder /usr/share/scala /usr/share/scala
 COPY --from=maven-builder /usr/share/maven /usr/share/maven
 COPY --from=gradle-builder /opt/gradle /opt/gradle
