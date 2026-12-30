@@ -4,7 +4,7 @@
 # via `galaxio template init` against galax-io/templates-gatling.
 # On arm64 hosts build with: docker build --platform linux/amd64 ...
 # because the harness binaries and the Maven and Gradle builder images are for linux/amd64.
-ARG DOCKER_IMAGES_VERSION=v0.11.0
+ARG DOCKER_IMAGES_VERSION=v0.12.0
 ARG JAVA_VERSION=21
 ARG TEMPLATES_GATLING_REF=v0.17.1
 ARG CLAUDE_SDK_VERSION=0.3.354
