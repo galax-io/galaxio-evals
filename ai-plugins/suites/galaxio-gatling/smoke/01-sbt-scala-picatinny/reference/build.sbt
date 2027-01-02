@@ -7,6 +7,6 @@ lazy val root = (project in file("."))
     libraryDependencies ++= Seq(
       "io.gatling.highcharts" % "gatling-charts-highcharts" % "3.13.5" % Test,
       "io.gatling" % "gatling-test-framework" % "3.13.5" % Test,
-      "org.galaxio" %% "gatling-picatinny" % "1.31.0" % Test
+      "org.galaxio" %% "gatling-picatinny" % "1.32.1" % Test
     )
   )
