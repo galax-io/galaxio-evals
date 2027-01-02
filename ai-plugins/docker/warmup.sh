@@ -3,7 +3,7 @@
 # projects with `galaxio template init` and all optional plugins enabled.
 set -euo pipefail
 
-TEMPLATES_GATLING_REF="${TEMPLATES_GATLING_REF:-v0.17.1}"
+TEMPLATES_GATLING_REF="${TEMPLATES_GATLING_REF:-v0.17.3}"
 TEMPLATES_REPO="${TEMPLATES_REPO:-galax-io/templates-gatling}"
 work="$(mktemp -d /tmp/galaxio-warmup.XXXXXX)"
 
